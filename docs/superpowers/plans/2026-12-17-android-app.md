@@ -6,7 +6,7 @@
 
 **Architecture:** MVVM + Clean Architecture. ExoPlayer for background audio. Foreground Service + MediaSession for lock screen controls. WebSocket for real-time control. REST (Retrofit) for search/library. Room for offline cache.
 
-**Tech Stack:** Kotlin 1.9+, Android SDK 34 (min 24), ExoPlayer 2.19+, Retrofit 2.9+, OkHttp 4.12+, Room 2.6+, Coroutines/Flow, Hilt/Dagger for DI, Material 3 / Jetpack Compose (or XML + ViewBinding)
+**Tech Stack:** Kotlin 2.3 (built into AGP 9), Android SDK 37 (min 24), Media3/ExoPlayer 1.7.1, Retrofit 3.0, OkHttp 5.1, Room 2.8.5, Coroutines/Flow, Hilt 2.61 (KSP), Jetpack Compose (Material 3)
 
 **Spec:** `docs/superpowers/specs/2026-12-17-ytmusic-native-api-contract.md`
 
@@ -15,15 +15,22 @@
 ## Global Constraints
 
 - **Min SDK:** 24 (Android 7.0) — Foreground Service + MediaSession support
-- **Target SDK:** 34
+- **Target SDK:** 37
+- **compileSdk:** 37 (installed: 31/33/34/35/36/37.0). Android Studio JBR OpenJDK **25.0.4.1** is the only JDK on this machine — do **not** add a `jvmToolchain(...)`/`kotlin-android` plugin, they are unnecessary under AGP 9.
+- **Toolchain (validated end-to-end on this machine, APK + unit test green):** Gradle **9.5.0** wrapper, AGP **9.3.3**, KSP **2.3.15**, Hilt **2.61**, Room **2.8.5**, Compose BOM **2025.06.01**, media3 **1.7.1**.
+  - AGP **9.5.3 requires Gradle 9.6.0** (not cached) → stay on 9.3.3.
+  - AGP 9 has **built-in Kotlin**: applying `org.jetbrains.kotlin.android` is a build failure. Only `org.jetbrains.kotlin.plugin.compose` (2.3.20) is applied.
+  - Gradle daemon needs `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g` in `gradle.properties` — the 512m default dies with "JVM garbage collector is thrashing".
+  - Gradle wrapper: no standalone `gradle` on PATH. Bootstrap with `%USERPROFILE%\.gradle\wrapper\dists\gradle-9.5.0-bin\bvnork1r7n8i6kp5cnkibsc9q\gradle-9.5.0\bin\gradle.bat wrapper --gradle-version 9.5.0`.
+  - Moshi codegen works via **KSP** (`com.squareup.moshi:moshi-kotlin-codegen`); do not add kapt.
 - **Architecture:** MVVM + Repository pattern + Clean Architecture layers (data/domain/presentation)
 - **DI:** Hilt (or manual if preferred)
-- **Background Audio:** Foreground Service (type `mediaPlayback`) + MediaSessionCompat + MediaController
-- **WebSocket:** OkHttp WebSocket (or `ktor-client-websockets`) — auto-reconnect with exponential backoff
+- **Background Audio:** Foreground Service (type `mediaPlayback`) + `MediaSessionService` (media3)
+- **WebSocket:** OkHttp WebSocket — auto-reconnect with exponential backoff
 - **REST:** Retrofit + Moshi — base URL configurable (LAN IP), interceptors for auth cookies
 - **Offline Cache:** Room database for search history, liked songs, playlists, queue
 - **Permissions:** `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS` (Android 13+), `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`
-- **MediaSession:** `MediaSessionCompat` + `MediaControllerCompat` for lock screen / Bluetooth / Wear
+- **MediaSession:** media3 `MediaSession` (NOT `MediaSessionCompat`, which media3 1.7 deprecates) for lock screen / Bluetooth / Wear
 - **Navigation:** Single Activity + Navigation Component (or Compose Navigation)
 - **Theming:** Material 3, Dynamic Color (Android 12+), Dark mode default
 
@@ -189,27 +196,108 @@ android/
 
 - [ ] **Step 3: Implement all Gradle files + Manifest**
 
-Key dependencies in `libs.versions.toml`:
+`gradle/wrapper/gradle-wrapper.properties`:
+```properties
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.0-bin.zip
+```
+
+`gradle.properties` (required — default 512m heap crashes the daemon):
+```properties
+org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+org.gradle.parallel=true
+org.gradle.caching=true
+android.useAndroidX=true
+kotlin.code.style=official
+```
+
+`gradle/libs.versions.toml` — these are the **exact validated versions**, do not bump:
 ```toml
 [versions]
-kotlin = "1.9.22"
-agp = "8.3.0"
-exoplayer = "2.19.1"
-retrofit = "2.11.0"
-okhttp = "4.12.0"
-moshi = "1.15.1"
-room = "2.6.1"
-hilt = "2.48"
-navigation = "2.7.7"
-compose = "1.6.0"  # or use XML/ViewBinding
-material3 = "1.2.1"
-coroutines = "1.7.3"
-lifecycle = "2.7.0"
+agp = "9.3.3"
+kotlin = "2.3.20"          # used only by the Compose compiler plugin; AGP 9 supplies Kotlin itself
+ksp = "2.3.15"
+hilt = "2.61"
+room = "2.8.5"
+media3 = "1.7.1"
+retrofit = "3.0.0"
+okhttp = "5.1.0"
+moshi = "1.15.2"
+composeBom = "2025.06.01"
+navigation = "2.9.0"
+lifecycle = "2.9.1"
+activityCompose = "1.10.1"
+datastore = "1.1.7"
+coil = "3.2.0"
+coroutines = "1.10.2"
+zxing = "4.3.0"
+securityCrypto = "1.1.0-alpha06"
 
 [libraries]
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.12.0" }
-androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
-# ... all deps
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.13.1" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", version.ref = "lifecycle" }
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
+hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version = "1.2.0" }
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-converter-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", version.ref = "retrofit" }
+moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
+moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshi" }
+moshi-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxing" }
+security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+junit = { group = "junit", name = "junit", version = "4.13.2" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+```
+
+Root `settings.gradle.kts` must include `google()`, `mavenCentral()` and `gradlePluginPortal()` in `pluginManagement.repositories` — the KSP plugin is not on the Google repo.
+
+`app/build.gradle.kts` basics:
+```kotlin
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
+}
+
+android {
+    namespace = "com.ytmusicremote"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "com.ytmusicremote"
+        minSdk = 24
+        targetSdk = 37
+    }
+    buildFeatures { compose = true }
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
 ```
 
 Manifest permissions:

@@ -8,6 +8,8 @@
 
 **Tech Stack:** Node.js 20+, Express 4, `ws` (WebSocket), `ytmusicapi` (Python 3.11+), `paho-mqtt` (for legacy extension support during transition)
 
+**Verified on this machine:** Node `v26.14.0`, npm `11.21.3`, Python `3.14.11` (Microsoft Store build at `C:\Users\davai\AppData\Local\Python\pythoncore-3.14-64`), `ytmusicapi==1.12.4` **already installed**. The Python executable on PATH is `python`, not `python3` — default `PYTHON_PATH` must be `python` on Windows.
+
 **Spec:** `docs/superpowers/specs/2026-12-17-ytmusic-native-api-contract.md`
 
 ---
@@ -101,7 +103,7 @@ test('loads config from env with defaults', () => {
   process.env.PORT = '9999';
   const cfg = loadConfig();
   expect(cfg.port).toBe(9999);
-  expect(cfg.pythonPath).toBe('python3');
+  expect(cfg.pythonPath).toBe('python');
   expect(cfg.wsPingIntervalMs).toBe(8000);
 });
 ```
@@ -126,7 +128,7 @@ export interface Config {
 export function loadConfig(): Config {
   return {
     port: parseInt(process.env.PORT || '8765', 10),
-    pythonPath: process.env.PYTHON_PATH || 'python3',
+    pythonPath: process.env.PYTHON_PATH || 'python',
     cookieTtlMs: parseInt(process.env.COOKIE_TTL_MS || '3600000', 10),
     wsPingIntervalMs: parseInt(process.env.WS_PING_INTERVAL_MS || '8000', 10),
     wsPongTimeoutMs: parseInt(process.env.WS_PONG_TIMEOUT_MS || '20000', 10),
