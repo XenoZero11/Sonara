@@ -1,7 +1,7 @@
 // Background Service Worker - Cloud MQTT Bridge (using Paho MQTT)
 importScripts('lib/paho-mqtt.js');
 
-const WEB_APP_URL = 'https://surya467.github.io/ytmusic-remote';
+const WEB_APP_URL = 'https://bleachedhuman.github.io/ytmusic-remote';
 
 const BROKERS = [
   { host: 'broker.hivemq.com', port: 8884, path: '/mqtt' },

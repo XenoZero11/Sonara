@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const miniTitle = document.getElementById('miniTitle');
   const miniArtist = document.getElementById('miniArtist');
 
-  const WEB_APP_URL = 'https://surya467.github.io/ytmusic-remote';
+  const WEB_APP_URL = 'https://bleachedhuman.github.io/ytmusic-remote';
   let renderedRoomId = '';
 
   function renderQR(roomId) {
