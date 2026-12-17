@@ -41,6 +41,14 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE isLiked = 1 ORDER BY addedAt DESC")
     fun observeLiked(): Flow<List<TrackEntity>>
 
+    /**
+     * The suspend twin of [observeLiked], used as the offline fallback for the
+     * library screen. Deliberately not `getRecent(...).filter { isLiked }`: that
+     * would drop favourites older than the "recent" window.
+     */
+    @Query("SELECT * FROM tracks WHERE isLiked = 1 ORDER BY addedAt DESC LIMIT :limit")
+    suspend fun getLiked(limit: Int = 50): List<TrackEntity>
+
     @Query("DELETE FROM tracks")
     suspend fun clear()
 

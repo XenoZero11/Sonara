@@ -544,7 +544,7 @@ data class SearchHistoryEntity(
 - Consumes: `YTMusicApi`, `AppDatabase`, `WebSocketManager` (for playback state)
 - Produces: Repository classes exposing `Flow` / `suspend` functions
 
-- [ ] **Step 1: Write failing test (mock API + DB)**
+- [x] **Step 1: Write failing test (mock API + DB)**
 
 ```kotlin
 // test/repository/SearchRepositoryTest.kt
@@ -559,9 +559,9 @@ data class SearchHistoryEntity(
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement repositories**
+- [x] **Step 3: Implement repositories**
 
 ```kotlin
 // SearchRepository.kt
@@ -587,9 +587,9 @@ class SearchRepository @Inject constructor(
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
