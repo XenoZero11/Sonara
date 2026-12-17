@@ -37,19 +37,36 @@ class PlaybackRepositoryTest {
     )
 
     @Test
-    fun `stream url is returned as the url ExoPlayer needs`() = runTest {
+    fun `stream url is returned with the user agent ExoPlayer must send`() = runTest {
         api.streamUrlResponse = StreamUrlResponse(
             url = "https://manifest.googlevideo.com/api/manifest/x",
             expiresIn = 21_600,
             quality = "high",
             mimeType = "audio/mp4",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) yt-dlp/2024",
         )
 
         val result = repo.getStreamUrl("dQw4w9WgXcQ")
 
         assertTrue(result.isSuccess)
-        assertEquals("https://manifest.googlevideo.com/api/manifest/x", result.getOrThrow())
+        val source = result.getOrThrow()
+        assertEquals("dQw4w9WgXcQ", source.videoId)
+        assertEquals("https://manifest.googlevideo.com/api/manifest/x", source.url)
+        assertEquals("Mozilla/5.0 (Windows NT 10.0; Win64; x64) yt-dlp/2024", source.userAgent)
+        assertEquals("audio/mp4", source.mimeType)
+        assertEquals(21_600, source.expiresInSeconds)
         assertEquals(listOf("dQw4w9WgXcQ"), api.streamCalls)
+    }
+
+    @Test
+    fun `a stream url without a user agent keeps it null instead of inventing one`() = runTest {
+        api.streamUrlResponse = StreamUrlResponse(url = "https://manifest.googlevideo.com/api/manifest/x")
+
+        val source = repo.getStreamUrl("dQw4w9WgXcQ").getOrThrow()
+
+        assertNull(source.userAgent)
+        assertNull(source.mimeType)
+        assertNull(source.expiresInSeconds)
     }
 
     @Test

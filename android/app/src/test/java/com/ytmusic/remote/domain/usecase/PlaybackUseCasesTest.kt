@@ -36,16 +36,20 @@ class PlaybackUseCasesTest {
     )
 
     @Test
-    fun `stream url hands back the signed url for the video id`() = runTest {
+    fun `stream url hands back the signed url and user agent for the video id`() = runTest {
         api.streamUrlResponse = StreamUrlResponse(
             url = "https://rr1.googlevideo.test/videoplayback?expire=1",
             expiresIn = 21_600,
+            userAgent = "Mozilla/5.0 yt-dlp",
         )
 
         val result = getStreamUrl("dQw4w9WgXcQ")
 
         assertTrue(result.isSuccess)
-        assertEquals("https://rr1.googlevideo.test/videoplayback?expire=1", result.getOrThrow())
+        val source = result.getOrThrow()
+        assertEquals("dQw4w9WgXcQ", source.videoId)
+        assertEquals("https://rr1.googlevideo.test/videoplayback?expire=1", source.url)
+        assertEquals("Mozilla/5.0 yt-dlp", source.userAgent)
         assertEquals(listOf("dQw4w9WgXcQ"), api.streamCalls)
     }
 

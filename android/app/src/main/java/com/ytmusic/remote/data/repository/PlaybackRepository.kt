@@ -5,6 +5,7 @@ import com.ytmusic.remote.data.api.dto.toTrack
 import com.ytmusic.remote.data.model.LikeStatus
 import com.ytmusic.remote.data.model.PlaybackSnapshot
 import com.ytmusic.remote.data.model.RepeatMode
+import com.ytmusic.remote.data.model.StreamSource
 import com.ytmusic.remote.data.model.Track
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,12 +25,23 @@ class PlaybackRepository @Inject constructor(
 ) {
 
     /**
-     * `expiresIn` is deliberately dropped: the URL is handed to ExoPlayer
-     * immediately and a stale one fails at playback time with the server's own
-     * 404-shaped error, which is more informative than a client-side clock check.
+     * `expiresIn` is carried through on [StreamSource] but not enforced with a
+     * client-side clock: the URL is handed to ExoPlayer immediately and a stale
+     * one fails at playback time with the server's own error, which is more
+     * informative. [StreamSource.userAgent] must be applied to ExoPlayer's HTTP
+     * data source or googlevideo answers 403.
      */
-    suspend fun getStreamUrl(videoId: String): Result<String> = try {
-        Result.success(api.getStreamUrl(videoId).url)
+    suspend fun getStreamUrl(videoId: String): Result<StreamSource> = try {
+        val response = api.getStreamUrl(videoId)
+        Result.success(
+            StreamSource(
+                videoId = videoId,
+                url = response.url,
+                userAgent = response.userAgent,
+                mimeType = response.mimeType,
+                expiresInSeconds = response.expiresIn,
+            ),
+        )
     } catch (e: Exception) {
         Result.failure(e)
     }

@@ -1,0 +1,182 @@
+package com.ytmusic.remote.playback
+
+import android.content.Context
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.HeartRating
+import androidx.media3.common.Player
+import androidx.media3.common.Rating
+import androidx.media3.common.ThumbRating
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.ytmusic.remote.data.model.PlaybackCommand
+import com.ytmusic.remote.domain.PlaybackTransport
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Rating vocabulary a lock-screen / notification controller can send us. */
+enum class SessionRating {
+    THUMB_UP,
+    THUMB_DOWN,
+    HEART,
+}
+
+/**
+ * The callbacks a media session exposes, normalised away from media3 types so
+ * the manager can be driven from a plain unit test.
+ */
+interface MediaSessionCallback {
+    fun onPlay()
+    fun onPause()
+    fun onSeekTo(positionMs: Long)
+    fun onSkipToNext()
+    fun onSkipToPrevious()
+    fun onSetRating(rating: SessionRating)
+}
+
+/**
+ * Seam over media3's `MediaSession`.
+ *
+ * The real bridge ([Media3SessionBridge]) wires callbacks to a
+ * `ForwardingPlayer` + `MediaSession.Callback`; unit tests use a fake that
+ * records the callback and invokes it like a controller would.
+ */
+interface MediaSessionBridge {
+    fun setCallback(callback: MediaSessionCallback)
+    fun currentMediaId(): String?
+    fun mediaSession(): MediaSession?
+    fun release()
+}
+
+/**
+ * Translates media-session controls into control-socket commands.
+ *
+ * Depends on [PlaybackTransport] rather than `WebSocketManager` directly (the
+ * transport is bound to `WebSocketManager` in Hilt) so the mapping stays
+ * testable without OkHttp. A rating needs the current track: the bridge reads
+ * the player's current media id, and no id means nothing is sent.
+ */
+@Singleton
+class MediaSessionManager @Inject constructor(
+    private val transport: PlaybackTransport,
+    private val bridge: MediaSessionBridge,
+) {
+
+    init {
+        bridge.setCallback(object : MediaSessionCallback {
+            override fun onPlay() {
+                transport.send(PlaybackCommand.Play)
+            }
+
+            override fun onPause() {
+                transport.send(PlaybackCommand.Pause)
+            }
+
+            override fun onSeekTo(positionMs: Long) {
+                transport.send(PlaybackCommand.Seek(positionMs.coerceAtLeast(0L)))
+            }
+
+            override fun onSkipToNext() {
+                transport.send(PlaybackCommand.Next)
+            }
+
+            override fun onSkipToPrevious() {
+                transport.send(PlaybackCommand.Previous)
+            }
+
+            override fun onSetRating(rating: SessionRating) {
+                val videoId = bridge.currentMediaId() ?: return
+                when (rating) {
+                    SessionRating.THUMB_UP, SessionRating.HEART ->
+                        transport.send(PlaybackCommand.Like(videoId))
+                    SessionRating.THUMB_DOWN ->
+                        transport.send(PlaybackCommand.Dislike(videoId))
+                }
+            }
+        })
+    }
+
+    /** The underlying session, needed by the MediaStyle notification. */
+    fun mediaSession(): MediaSession? = bridge.mediaSession()
+
+    fun release() = bridge.release()
+}
+
+/**
+ * Real media3 session.
+ *
+ * Player commands arriving from a controller (lock screen, notification,
+ * Bluetooth) are intercepted by a [ForwardingPlayer], forwarded to the manager
+ * and then passed on to the local player so media3's own state stays coherent.
+ * Ratings go through `MediaSession.Callback.onSetRating`.
+ */
+class Media3SessionBridge(
+    context: Context,
+    player: Player,
+) : MediaSessionBridge {
+
+    private var callback: MediaSessionCallback? = null
+
+    private val forwardingPlayer = object : ForwardingPlayer(player) {
+        override fun play() {
+            callback?.onPlay()
+            super.play()
+        }
+
+        override fun pause() {
+            callback?.onPause()
+            super.pause()
+        }
+
+        override fun seekTo(positionMs: Long) {
+            callback?.onSeekTo(positionMs)
+            super.seekTo(positionMs)
+        }
+
+        override fun seekToNext() {
+            callback?.onSkipToNext()
+            super.seekToNext()
+        }
+
+        override fun seekToPrevious() {
+            callback?.onSkipToPrevious()
+            super.seekToPrevious()
+        }
+    }
+
+    private val session: MediaSession = MediaSession.Builder(context, forwardingPlayer)
+        .setId(SESSION_ID)
+        .setCallback(object : MediaSession.Callback {
+            override fun onSetRating(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                rating: Rating,
+            ): ListenableFuture<SessionResult> {
+                val mapped = when {
+                    rating is ThumbRating -> if (rating.isThumbsUp) SessionRating.THUMB_UP else SessionRating.THUMB_DOWN
+                    rating is HeartRating -> if (rating.isHeart) SessionRating.HEART else null
+                    else -> null
+                }
+                if (mapped != null) callback?.onSetRating(mapped)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+        })
+        .build()
+
+    override fun setCallback(callback: MediaSessionCallback) {
+        this.callback = callback
+    }
+
+    override fun currentMediaId(): String? = forwardingPlayer.currentMediaItem?.mediaId
+
+    override fun mediaSession(): MediaSession = session
+
+    override fun release() {
+        session.release()
+    }
+
+    private companion object {
+        const val SESSION_ID = "ytmusic_remote_session"
+    }
+}

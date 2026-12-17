@@ -715,7 +715,7 @@ Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 - `AudioFocusManager`: Requests `AUDIOFOCUS_GAIN`; handles loss/transient → pause/duck
 - `NotificationManager`: Builds `MediaStyle` notification with actions (prev, play/pause, next); updates progress
 
-- [ ] **Step 1: Write failing test (instrumented)**
+- [x] **Step 1: Write failing test (instrumented)**
 
 ```kotlin
 // androidTest/playback/PlaybackServiceTest.kt
@@ -730,9 +730,9 @@ Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all playback components**
+- [x] **Step 3: Implement all playback components**
 
 ```kotlin
 // ExoPlayerWrapper.kt
@@ -747,9 +747,9 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

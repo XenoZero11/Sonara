@@ -10,6 +10,11 @@ data class StreamUrlResponse(
     val expiresIn: Int? = null,
     val quality: String? = null,
     val mimeType: String? = null,
+    /**
+     * The User-Agent the resolver used. googlevideo rejects yt-dlp URLs with
+     * 403 unless the request sends the same value, so ExoPlayer must apply it.
+     */
+    val userAgent: String? = null,
 )
 
 /** `GET /api/playback/watch-playlist`. */
