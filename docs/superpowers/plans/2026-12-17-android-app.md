@@ -329,7 +329,7 @@ Manifest permissions:
 **Interfaces:**
 - Produces: Hilt modules providing `YTMusicApi`, `OkHttpClient`, `WebSocketManager`, `AppDatabase`, `PlaybackService`, `MediaSessionManager`
 
-- [ ] **Step 1: Write failing test (Hilt generates components)**
+- [x] **Step 1: Write failing test (Hilt generates components)**
 
 ```kotlin
 // test/di/HiltTest.kt
@@ -340,9 +340,9 @@ class HiltTest {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement DI modules**
+- [x] **Step 3: Implement DI modules**
 
 ```kotlin
 // NetworkModule.kt
@@ -367,9 +367,9 @@ object NetworkModule {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
