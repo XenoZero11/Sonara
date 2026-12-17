@@ -225,7 +225,7 @@ export const ErrorCodes = {
 - Consumes: `Config` (cookieTtlMs)
 - Produces: `CookieManager` class with `setCookies(headers: string)`, `getCookies(): string | null`, `isValid(): boolean`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 // tests/unit/cookie-manager.test.ts
@@ -243,9 +243,9 @@ test('expires after TTL', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement cookie-manager.ts**
+- [x] **Step 3: Implement cookie-manager.ts**
 
 ```typescript
 // src/auth/cookie-manager.ts
@@ -260,9 +260,9 @@ export class CookieManager {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
