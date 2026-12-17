@@ -385,7 +385,7 @@ object NetworkModule {
 - Consumes: Retrofit, OkHttp
 - Produces: `YTMusicApi` interface with all REST endpoints matching OpenAPI spec
 
-- [ ] **Step 1: Write failing test (compile-time verification)**
+- [x] **Step 1: Write failing test (compile-time verification)**
 
 ```kotlin
 // test/api/ApiCompileTest.kt
@@ -405,9 +405,9 @@ object NetworkModule {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement DTOs + YTMusicApi + Interceptors**
+- [x] **Step 3: Implement DTOs + YTMusicApi + Interceptors**
 
 ```kotlin
 // YTMusicApi.kt
@@ -454,9 +454,9 @@ class AuthInterceptor(@ApplicationContext private val ctx: Context) : Intercepto
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
