@@ -94,7 +94,7 @@ server/
 **Interfaces:**
 - Produces: `config` object with `port`, `pythonPath`, `cookieTtlMs`, `wsPingIntervalMs`
 
-- [ ] **Step 1: Write failing test for config loading**
+- [x] **Step 1: Write failing test for config loading**
 
 ```typescript
 // tests/unit/config.test.ts
@@ -108,12 +108,12 @@ test('loads config from env with defaults', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test -- tests/unit/config.test.ts`
 Expected: FAIL (module not found)
 
-- [ ] **Step 3: Implement config.ts + package.json + tsconfig.json**
+- [x] **Step 3: Implement config.ts + package.json + tsconfig.json**
 
 ```typescript
 // src/config.ts
@@ -137,12 +137,12 @@ export function loadConfig(): Config {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test -- tests/unit/config.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/package.json server/tsconfig.json server/src/config.ts server/python/requirements.txt tests/unit/config.test.ts
@@ -160,7 +160,7 @@ git commit -m "feat(server): scaffold project with config"
 **Interfaces:**
 - Produces: `logger` (info, warn, error, debug), `AppError` class with `code`, `statusCode`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 // tests/unit/logger.test.ts
@@ -177,9 +177,9 @@ test('logger outputs JSON with timestamp', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement logger.ts + errors.ts**
+- [x] **Step 3: Implement logger.ts + errors.ts**
 
 ```typescript
 // src/utils/logger.ts
@@ -209,9 +209,9 @@ export const ErrorCodes = {
 } as const;
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -225,7 +225,7 @@ export const ErrorCodes = {
 - Consumes: `Config` (cookieTtlMs)
 - Produces: `CookieManager` class with `setCookies(headers: string)`, `getCookies(): string | null`, `isValid(): boolean`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 // tests/unit/cookie-manager.test.ts
@@ -243,9 +243,9 @@ test('expires after TTL', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement cookie-manager.ts**
+- [x] **Step 3: Implement cookie-manager.ts**
 
 ```typescript
 // src/auth/cookie-manager.ts
@@ -260,9 +260,9 @@ export class CookieManager {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -286,7 +286,7 @@ export class CookieManager {
 
 **Methods:** `search`, `get_liked_songs`, `get_library_playlists`, `get_playlist`, `get_stream_url`, `get_watch_playlist`, `create_playlist`, `add_playlist_items`, `remove_playlist_items`, `reorder_playlist`, `get_artist`, `get_album`, `get_home`, `get_search_suggestions`
 
-- [ ] **Step 1: Write failing test (mock Python process)**
+- [x] **Step 1: Write failing test (mock Python process)**
 
 ```typescript
 // tests/unit/python-bridge.test.ts
@@ -300,17 +300,17 @@ test('search returns tracks', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement python-bridge.ts + ytmusic_bridge.py**
+- [x] **Step 3: Implement python-bridge.ts + ytmusic_bridge.py**
 
 Key implementation points:
 - TypeScript: `spawn(pythonPath, ['ytmusic_bridge.py'])`, line-delimited JSON, request/response correlation via `id`
 - Python: `ytmusicapi.YTMusic(headers_auth)`, implement all methods, handle errors, stdout.flush()
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -325,7 +325,7 @@ Key implementation points:
 - Consumes: `PythonBridge`, `CookieManager`, Express `Request/Response`
 - Produces: Route handlers for `GET /api/search`, `GET /api/library/liked-songs`, `GET /api/library/playlists`, `GET /api/library/playlists/:playlistId`
 
-- [ ] **Step 1: Write failing integration test (mock PythonBridge)**
+- [x] **Step 1: Write failing integration test (mock PythonBridge)**
 
 ```typescript
 // tests/integration/search.test.ts
@@ -336,9 +336,9 @@ test('GET /api/search?q=test&filter=songs returns 200 with results', async () =>
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement search.ts + library.ts**
+- [x] **Step 3: Implement search.ts + library.ts**
 
 ```typescript
 // src/routes/search.ts
@@ -351,9 +351,9 @@ router.get('/search', async (req, res, next) => {
 });
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -367,7 +367,7 @@ router.get('/search', async (req, res, next) => {
 - Consumes: `PythonBridge`, `CookieManager`
 - Produces: `GET /api/playback/stream/:videoId`, `GET /api/playback/watch-playlist`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('GET /api/playback/stream/:videoId returns signed URL', async () => {
@@ -378,9 +378,9 @@ test('GET /api/playback/stream/:videoId returns signed URL', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement playback.ts**
+- [x] **Step 3: Implement playback.ts**
 
 ```typescript
 // src/routes/playback.ts
@@ -394,9 +394,9 @@ router.get('/playback/stream/:videoId', async (req, res, next) => {
 router.get('/playback/watch-playlist', async (req, res, next) => { ... });
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -410,7 +410,7 @@ router.get('/playback/watch-playlist', async (req, res, next) => { ... });
 - Consumes: `PythonBridge`, `CookieManager`
 - Produces: `POST /api/playlists`, `POST /api/playlists/:id/tracks`, `DELETE /api/playlists/:id/tracks`, `PATCH /api/playlists/:id/reorder`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('POST /api/playlists creates playlist', async () => {
@@ -420,15 +420,15 @@ test('POST /api/playlists creates playlist', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement playlists.ts**
+- [x] **Step 3: Implement playlists.ts**
 
 All mutating endpoints require valid cookies → 401 if missing.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -449,7 +449,7 @@ All mutating endpoints require valid cookies → 401 if missing.
 - Mobile: join room, receive STATE broadcasts
 - Ping/Pong every 8s; disconnect on 20s timeout
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('mobile client connects and receives STATE', async () => {
@@ -459,15 +459,15 @@ test('mobile client connects and receives STATE', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement control-server.ts + message-types.ts**
+- [x] **Step 3: Implement control-server.ts + message-types.ts**
 
 Use `ws` library. Maintain `Map<roomId, { extension?: WebSocket, mobiles: Set<WebSocket> }>`.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -481,7 +481,7 @@ Use `ws` library. Maintain `Map<roomId, { extension?: WebSocket, mobiles: Set<We
 - Consumes: `ControlServer` room state, `ExtensionHandler` (Task 10)
 - Produces: Message handlers for `PLAY`, `PAUSE`, `NEXT`, `PREVIOUS`, `SEEK`, `SET_VOLUME`, `SET_MUTED`, `SET_SHUFFLE`, `SET_REPEAT`, `PLAY_TRACK`, `PLAY_PLAYLIST`, `PLAY_RADIO`, `LIKE`, `DISLIKE`, `REQUEST_STATE`, `PING`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('mobile PLAY command forwards to extension', async () => {
@@ -494,15 +494,15 @@ test('mobile PLAY command forwards to extension', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement mobile-handler.ts**
+- [x] **Step 3: Implement mobile-handler.ts**
 
 Validate payload, forward to extension WebSocket in same room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -516,7 +516,7 @@ Validate payload, forward to extension WebSocket in same room.
 - Consumes: `ControlServer`, `CookieManager`, `StateBroadcaster`
 - Produces: Handlers for `AUTH_HEADERS`, `STATE_UPDATE` (from content script via extension), `PHONE_CONNECTED`, `PHONE_DISCONNECTED`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('extension AUTH_HEADERS updates cookie manager', async () => {
@@ -533,15 +533,15 @@ test('extension STATE_UPDATE broadcasts to mobiles', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement extension-handler.ts**
+- [x] **Step 3: Implement extension-handler.ts**
 
 Store cookies on `AUTH_HEADERS`. On `STATE_UPDATE` → call `StateBroadcaster.broadcast(roomId, state)`.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -555,7 +555,7 @@ Store cookies on `AUTH_HEADERS`. On `STATE_UPDATE` → call `StateBroadcaster.br
 - Consumes: `ControlServer` room map
 - Produces: `broadcast(roomId, state)`, `broadcastPlaybackUpdate(roomId, partial)`, `broadcastQueueUpdate(roomId, queue)`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('broadcast sends STATE to all mobiles in room', () => {
@@ -569,15 +569,15 @@ test('broadcast sends STATE to all mobiles in room', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement state-broadcaster.ts**
+- [x] **Step 3: Implement state-broadcaster.ts**
 
 Iterate mobiles in room, send JSON. Handle closed sockets gracefully.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -591,7 +591,7 @@ Iterate mobiles in room, send JSON. Handle closed sockets gracefully.
 - Produces: `GET /health` → `{ status: 'ok', uptimeMs, pythonBridge: 'connected'|'disconnected', rooms: number, mobiles: number, extensions: number }`
 - Graceful: SIGTERM → stop accepting connections → close all WS → kill Python → exit(0)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('GET /health returns ok with metrics', async () => {
@@ -602,13 +602,13 @@ test('GET /health returns ok with metrics', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement health.ts + update index.ts**
+- [x] **Step 3: Implement health.ts + update index.ts**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -621,7 +621,7 @@ test('GET /health returns ok with metrics', async () => {
 - Consumes: All above modules
 - Produces: Running HTTP+WS server on `config.port`
 
-- [ ] **Step 1: Wire all components in index.ts**
+- [x] **Step 1: Wire all components in index.ts**
 
 ```typescript
 // src/index.ts
@@ -646,12 +646,12 @@ const stateBroadcaster = new StateBroadcaster(controlServer.getRooms());
 httpServer.listen(config.port, () => logger.info('Server started', { port: config.port }));
 ```
 
-- [ ] **Step 2: Manual test — start server, verify health, WS connect**
+- [x] **Step 2: Manual test — start server, verify health, WS connect**
 
 Run: `npm run dev`
 Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/control?role=mobile&roomId=ytm_test`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ---
 
@@ -669,9 +669,9 @@ Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/cont
 6. Mobile calls REST `/api/search` → returns results
 7. Mobile calls `/api/playback/stream/:videoId` → returns URL
 
-- [ ] **Step 1: Write test**
-- [ ] **Step 2: Run → PASS**
-- [ ] **Step 3: Commit**
+- [x] **Step 1: Write test**
+- [x] **Step 2: Run → PASS**
+- [x] **Step 3: Commit**
 
 ---
 
@@ -700,13 +700,13 @@ Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/cont
 
 ## Definition of Done
 
-- [ ] All unit tests pass (`npm test`)
-- [ ] All integration tests pass (`npm test -- --testPathPattern=integration`)
-- [ ] Server starts on port 8765
-- [ ] `/health` returns 200
-- [ ] WebSocket `/ws/control` accepts mobile + extension connections
-- [ ] Mobile → Extension command flow works
-- [ ] Extension → Mobile state broadcast works
-- [ ] REST endpoints return correct shapes per OpenAPI spec
-- [ ] Python bridge handles all methods without crashing
-- [ ] Graceful shutdown on SIGTERM
+- [x] All unit tests pass (`npm test`)
+- [x] All integration tests pass (`npm test -- --testPathPattern=integration`)
+- [x] Server starts on port 8765
+- [x] `/health` returns 200
+- [x] WebSocket `/ws/control` accepts mobile + extension connections
+- [x] Mobile → Extension command flow works
+- [x] Extension → Mobile state broadcast works
+- [x] REST endpoints return correct shapes per OpenAPI spec
+- [x] Python bridge handles all methods without crashing
+- [x] Graceful shutdown on SIGTERM
