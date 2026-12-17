@@ -973,7 +973,7 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 
 **Theme:** Material 3, Dark default, Dynamic Color (Android 12+), Custom colors matching YouTube Music (red accent `#FF0000`, dark surface `#121212`)
 
-- [ ] **Step 1: Write failing test (navigation)**
+- [x] **Step 1: Write failing test (navigation)**
 
 ```kotlin
 // test/navigation/NavigationTest.kt
@@ -985,13 +985,13 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement NavigationGraph + YTMusicTheme + MainActivity**
+- [x] **Step 3: Implement NavigationGraph + YTMusicTheme + MainActivity**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

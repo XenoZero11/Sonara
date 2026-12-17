@@ -1,0 +1,9 @@
+<resources>
+    <!-- Compose draws everything; the platform theme only removes the decor
+         action bar and gives the window a dark background before first frame. -->
+    <style name="Theme.YTMusicRemote" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
