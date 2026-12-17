@@ -669,9 +669,9 @@ Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/cont
 6. Mobile calls REST `/api/search` → returns results
 7. Mobile calls `/api/playback/stream/:videoId` → returns URL
 
-- [ ] **Step 1: Write test**
-- [ ] **Step 2: Run → PASS**
-- [ ] **Step 3: Commit**
+- [x] **Step 1: Write test**
+- [x] **Step 2: Run → PASS**
+- [x] **Step 3: Commit**
 
 ---
 
@@ -700,13 +700,13 @@ Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/cont
 
 ## Definition of Done
 
-- [ ] All unit tests pass (`npm test`)
-- [ ] All integration tests pass (`npm test -- --testPathPattern=integration`)
-- [ ] Server starts on port 8765
-- [ ] `/health` returns 200
-- [ ] WebSocket `/ws/control` accepts mobile + extension connections
-- [ ] Mobile → Extension command flow works
-- [ ] Extension → Mobile state broadcast works
-- [ ] REST endpoints return correct shapes per OpenAPI spec
-- [ ] Python bridge handles all methods without crashing
-- [ ] Graceful shutdown on SIGTERM
+- [x] All unit tests pass (`npm test`)
+- [x] All integration tests pass (`npm test -- --testPathPattern=integration`)
+- [x] Server starts on port 8765
+- [x] `/health` returns 200
+- [x] WebSocket `/ws/control` accepts mobile + extension connections
+- [x] Mobile → Extension command flow works
+- [x] Extension → Mobile state broadcast works
+- [x] REST endpoints return correct shapes per OpenAPI spec
+- [x] Python bridge handles all methods without crashing
+- [x] Graceful shutdown on SIGTERM
