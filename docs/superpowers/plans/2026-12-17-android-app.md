@@ -185,16 +185,16 @@ android/
 **Interfaces:**
 - Produces: Compilable Android project with all dependencies declared
 
-- [ ] **Step 1: Write failing test (project compiles)**
+- [x] **Step 1: Write failing test (project compiles)**
 
 ```bash
 # tests/gradle.test.sh (shell script)
 ./gradlew :app:compileDebugKotlin --no-daemon
 ```
 
-- [ ] **Step 2: Run → FAIL (files don't exist)**
+- [x] **Step 2: Run → FAIL (files don't exist)**
 
-- [ ] **Step 3: Implement all Gradle files + Manifest**
+- [x] **Step 3: Implement all Gradle files + Manifest**
 
 `gradle/wrapper/gradle-wrapper.properties`:
 ```properties
@@ -311,9 +311,9 @@ Manifest permissions:
 <uses-permission android:name="android.permission.CAMERA" />  <!-- QR scan -->
 ```
 
-- [ ] **Step 4: Run compile test → PASS**
+- [x] **Step 4: Run compile test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
