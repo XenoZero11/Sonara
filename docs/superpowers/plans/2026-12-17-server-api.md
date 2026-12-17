@@ -325,7 +325,7 @@ Key implementation points:
 - Consumes: `PythonBridge`, `CookieManager`, Express `Request/Response`
 - Produces: Route handlers for `GET /api/search`, `GET /api/library/liked-songs`, `GET /api/library/playlists`, `GET /api/library/playlists/:playlistId`
 
-- [ ] **Step 1: Write failing integration test (mock PythonBridge)**
+- [x] **Step 1: Write failing integration test (mock PythonBridge)**
 
 ```typescript
 // tests/integration/search.test.ts
@@ -336,9 +336,9 @@ test('GET /api/search?q=test&filter=songs returns 200 with results', async () =>
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement search.ts + library.ts**
+- [x] **Step 3: Implement search.ts + library.ts**
 
 ```typescript
 // src/routes/search.ts
@@ -351,9 +351,9 @@ router.get('/search', async (req, res, next) => {
 });
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

@@ -1,4 +1,10 @@
 export const ErrorCodes = {
+  /**
+   * Additive code, not in the spec's table: the spec never says what a bad query
+   * string (`?limit=abc`, missing `q`) should return. 400 is the honest answer for a
+   * request the server refuses to send to YouTube.
+   */
+  INVALID_REQUEST: 'INVALID_REQUEST',
   UNAUTHENTICATED: 'UNAUTHENTICATED',
   RATE_LIMITED: 'RATE_LIMITED',
   TRACK_UNAVAILABLE: 'TRACK_UNAVAILABLE',
@@ -10,6 +16,7 @@ export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
 /** HTTP status per spec's "Error Codes (REST + WS)" table. */
 const STATUS_BY_CODE: Record<string, number> = {
+  INVALID_REQUEST: 400,
   UNAUTHENTICATED: 401,
   RATE_LIMITED: 429,
   TRACK_UNAVAILABLE: 404,

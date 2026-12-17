@@ -12,14 +12,20 @@ describe('AppError', () => {
     expect(err.details).toEqual({ hint: 'reauth' });
   });
 
-  test('ErrorCodes match the spec table', () => {
-    expect(ErrorCodes).toEqual({
+  test('ErrorCodes contain every code in the spec table', () => {
+    expect(ErrorCodes).toMatchObject({
       UNAUTHENTICATED: 'UNAUTHENTICATED',
       RATE_LIMITED: 'RATE_LIMITED',
       TRACK_UNAVAILABLE: 'TRACK_UNAVAILABLE',
       PLAYLIST_NOT_FOUND: 'PLAYLIST_NOT_FOUND',
       INTERNAL_ERROR: 'INTERNAL_ERROR',
     });
+  });
+
+  test('INVALID_REQUEST is additive and maps to 400', () => {
+    const err = toAppError(new AppError(ErrorCodes.INVALID_REQUEST, 400, 'limit must be a positive integer'));
+    expect(err.code).toBe('INVALID_REQUEST');
+    expect(err.statusCode).toBe(400);
   });
 });
 
