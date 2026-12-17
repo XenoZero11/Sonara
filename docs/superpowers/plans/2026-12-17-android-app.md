@@ -471,7 +471,7 @@ class AuthInterceptor(@ApplicationContext private val ctx: Context) : Intercepto
 - Consumes: Room
 - Produces: `AppDatabase` with `TrackDao`, `PlaylistDao`, `SearchHistoryDao`
 
-- [ ] **Step 1: Write failing test (DAO compile)**
+- [x] **Step 1: Write failing test (DAO compile)**
 
 ```kotlin
 // test/db/DaoTest.kt
@@ -488,9 +488,9 @@ class DaoTest {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement entities + DAOs + Database**
+- [x] **Step 3: Implement entities + DAOs + Database**
 
 ```kotlin
 // TrackEntity.kt
@@ -526,9 +526,9 @@ data class SearchHistoryEntity(
 )
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
