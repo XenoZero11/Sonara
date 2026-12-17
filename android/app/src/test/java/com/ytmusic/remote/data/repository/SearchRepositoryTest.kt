@@ -95,6 +95,28 @@ class SearchRepositoryTest {
     }
 
     @Test
+    fun `search forwards the requested page and does not mix cache rows into later pages`() = runTest {
+        trackDao.insert(
+            Track("cached1", "Never Gonna Cry Again", "Someone", null, 1_000).toEntity(),
+        )
+        api.failure = IOException("Connection refused")
+
+        val result = repo.search("never", page = 2)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is IOException)
+    }
+
+    @Test
+    fun `a later page is requested from the server with that page number`() = runTest {
+        api.searchResponse = SearchResponse(results = emptyList())
+
+        repo.search("test", page = 3)
+
+        assertEquals(3, api.searchCalls.single().page)
+    }
+
+    @Test
     fun `search reports the failure when neither the server nor the cache has an answer`() = runTest {
         api.failure = IOException("Connection refused")
 

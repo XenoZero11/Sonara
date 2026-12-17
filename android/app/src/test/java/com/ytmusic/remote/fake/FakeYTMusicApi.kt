@@ -27,6 +27,8 @@ class FakeYTMusicApi : YTMusicApi {
 
     /** Canned answers. A `null` means the test never expected that endpoint. */
     var searchResponse: SearchResponse? = null
+    /** Page-specific answers; fall back to [searchResponse] when a page is absent. */
+    var searchResponsesByPage: Map<Int, SearchResponse> = emptyMap()
     var likedSongsResponse: LibraryTracksResponse? = null
     var playlistsResponse: PlaylistsResponse? = null
     var playlistDetailResponse: PlaylistDetailResponse? = null
@@ -59,7 +61,7 @@ class FakeYTMusicApi : YTMusicApi {
     override suspend fun search(query: String, filter: String, limit: Int, page: Int): SearchResponse {
         failure?.let { throw it }
         searchCalls += SearchCall(query, filter, limit, page)
-        return searchResponse ?: error("no canned SearchResponse")
+        return searchResponsesByPage[page] ?: searchResponse ?: error("no canned SearchResponse")
     }
 
     override suspend fun getLikedSongs(limit: Int, page: Int): LibraryTracksResponse {

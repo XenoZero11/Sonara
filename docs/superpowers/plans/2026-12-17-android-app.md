@@ -861,7 +861,7 @@ Use `Material3` components: `Slider` for progress/volume, `IconButton` for contr
   - Click track → play via `PLAY_TRACK` command
   - Long press → context menu (add to playlist, queue, radio)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/search/SearchViewModelTest.kt
@@ -873,15 +873,15 @@ Use `Material3` components: `Slider` for progress/volume, `IconButton` for contr
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement SearchViewModel + SearchScreen**
+- [x] **Step 3: Implement SearchViewModel + SearchScreen**
 
 Debounce 300ms. Pagination on scroll. Cache results in Room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

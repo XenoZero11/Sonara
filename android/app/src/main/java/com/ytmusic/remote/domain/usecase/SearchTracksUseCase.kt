@@ -26,5 +26,6 @@ class SearchTracksUseCase @Inject constructor(
     operator fun invoke(
         query: String,
         filter: String = "songs",
-    ): Flow<Result<List<Track>>> = flow { emit(repository.search(query, filter)) }
+        page: Int = 1,
+    ): Flow<Result<List<Track>>> = flow { emit(repository.search(query, filter, page = page)) }
 }

@@ -60,6 +60,18 @@ class SearchUseCasesTest {
     }
 
     @Test
+    fun `search forwards the page to the repository`() = runTest {
+        api.searchResponse = SearchResponse(results = emptyList())
+
+        searchTracks("rick", filter = "videos", page = 2).first()
+
+        assertEquals(
+            FakeYTMusicApi.SearchCall(query = "rick", filter = "videos", limit = 20, page = 2),
+            api.searchCalls.single(),
+        )
+    }
+
+    @Test
     fun `search still emits a success when the repository answers from its cache`() = runTest {
         trackDao.insert(
             TrackEntity(

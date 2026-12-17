@@ -35,16 +35,21 @@ class SearchRepository @Inject constructor(
         query: String,
         filter: String = "songs",
         limit: Int = 20,
+        page: Int = 1,
     ): Result<List<Track>> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
 
         return try {
-            val response = api.search(trimmed, filter, limit, PAGE_FIRST)
+            val response = api.search(trimmed, filter, limit, page)
             val tracks = response.results.orEmpty().map { it.toTrack() }
             trackDao.insertAll(tracks.map { it.toEntity() })
             Result.success(tracks)
         } catch (e: Exception) {
+            // The cache is a single flat table with no notion of pages, so it
+            // can only stand in for page 1. Replaying page-1 rows as page 2
+            // would duplicate results on screen.
+            if (page > 1) return Result.failure(e)
             val cached = trackDao.searchByTitle(trimmed, limit)
             if (cached.isEmpty()) {
                 Result.failure(e)
@@ -66,9 +71,5 @@ class SearchRepository @Inject constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         searchHistoryDao.insert(SearchHistoryEntity(trimmed))
-    }
-
-    private companion object {
-        const val PAGE_FIRST = 1
     }
 }
