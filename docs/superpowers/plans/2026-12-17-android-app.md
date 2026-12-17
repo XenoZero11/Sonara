@@ -1011,9 +1011,9 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 8. Open library → liked songs loaded
 9. Create playlist → add tracks → verify in DB
 
-- [ ] **Step 1: Write test**
-- [ ] **Step 2: Run → PASS**
-- [ ] **Step 3: Commit**
+- [x] **Step 1: Write test**
+- [x] **Step 2: Run → PASS**
+- [x] **Step 3: Commit**
 
 ---
 
