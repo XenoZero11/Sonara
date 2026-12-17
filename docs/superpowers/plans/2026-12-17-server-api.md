@@ -286,7 +286,7 @@ export class CookieManager {
 
 **Methods:** `search`, `get_liked_songs`, `get_library_playlists`, `get_playlist`, `get_stream_url`, `get_watch_playlist`, `create_playlist`, `add_playlist_items`, `remove_playlist_items`, `reorder_playlist`, `get_artist`, `get_album`, `get_home`, `get_search_suggestions`
 
-- [ ] **Step 1: Write failing test (mock Python process)**
+- [x] **Step 1: Write failing test (mock Python process)**
 
 ```typescript
 // tests/unit/python-bridge.test.ts
@@ -300,17 +300,17 @@ test('search returns tracks', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement python-bridge.ts + ytmusic_bridge.py**
+- [x] **Step 3: Implement python-bridge.ts + ytmusic_bridge.py**
 
 Key implementation points:
 - TypeScript: `spawn(pythonPath, ['ytmusic_bridge.py'])`, line-delimited JSON, request/response correlation via `id`
 - Python: `ytmusicapi.YTMusic(headers_auth)`, implement all methods, handle errors, stdout.flush()
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

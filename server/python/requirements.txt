@@ -1,3 +1,7 @@
 # Python bridge dependencies for the YT Music Remote server.
-# Verified on this machine: Python 3.14.11, ytmusicapi==1.12.4 preinstalled.
+# Verified on this machine: Python 3.14.11, ytmusicapi 1.12.4, yt-dlp 2026.12.12.
 ytmusicapi==1.12.4
+# ytmusicapi only exposes adaptive audio formats as `signatureCipher` (the raw
+# URL is absent and the ciphered URL answers 403), so the bridge resolves
+# playable stream URLs with yt-dlp, which owns the n-signature/JS-player solver.
+yt-dlp>=2025.1.1
