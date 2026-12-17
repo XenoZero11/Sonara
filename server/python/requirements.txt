@@ -1,0 +1,3 @@
+# Python bridge dependencies for the YT Music Remote server.
+# Verified on this machine: Python 3.14.11, ytmusicapi==1.12.4 preinstalled.
+ytmusicapi==1.12.4

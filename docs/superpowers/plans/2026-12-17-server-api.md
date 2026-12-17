@@ -94,7 +94,7 @@ server/
 **Interfaces:**
 - Produces: `config` object with `port`, `pythonPath`, `cookieTtlMs`, `wsPingIntervalMs`
 
-- [ ] **Step 1: Write failing test for config loading**
+- [x] **Step 1: Write failing test for config loading**
 
 ```typescript
 // tests/unit/config.test.ts
@@ -108,12 +108,12 @@ test('loads config from env with defaults', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test -- tests/unit/config.test.ts`
 Expected: FAIL (module not found)
 
-- [ ] **Step 3: Implement config.ts + package.json + tsconfig.json**
+- [x] **Step 3: Implement config.ts + package.json + tsconfig.json**
 
 ```typescript
 // src/config.ts
@@ -137,12 +137,12 @@ export function loadConfig(): Config {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test -- tests/unit/config.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/package.json server/tsconfig.json server/src/config.ts server/python/requirements.txt tests/unit/config.test.ts
