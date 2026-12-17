@@ -7,12 +7,28 @@ import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 import dagger.Module
 import dagger.Provides
+import android.content.Context
+import com.ytmusic.remote.data.AppInfo
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+
+    /**
+     * Version name for Settings > About, read from the installed package so it
+     * always matches the APK (AGP 9 does not generate `BuildConfig` by default).
+     */
+    @Provides
+    @Singleton
+    fun provideAppInfo(@ApplicationContext context: Context): AppInfo {
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.0.0"
+        return AppInfo(version)
+    }
 
     /** IO dispatcher for disk/network-adjacent work, never hardcoded at call sites. */
     @Provides

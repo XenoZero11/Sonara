@@ -943,15 +943,15 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
   - Logout (clear cookies)
   - About (version, licenses)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement SettingsViewModel + SettingsScreen**
+- [x] **Step 3: Implement SettingsViewModel + SettingsScreen**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

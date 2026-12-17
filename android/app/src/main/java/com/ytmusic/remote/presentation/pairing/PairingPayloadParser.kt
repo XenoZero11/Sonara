@@ -45,6 +45,17 @@ object PairingPayloadParser {
     fun parseManual(serverInput: String, roomInput: String): PairingTarget? {
         val roomId = roomInput.trim()
         if (!isValidRoomId(roomId)) return null
+        val baseUrl = normalizeServerUrl(serverInput) ?: return null
+        return PairingTarget(baseUrl = baseUrl, roomId = roomId)
+    }
+
+    /**
+     * Normalizes a server address on its own (Settings' manual override): a
+     * bare host gets `http://` and the default port, an explicit `https://`
+     * origin keeps its scheme and port, and path/query/fragment are dropped.
+     * Returns null when the input is not a usable origin.
+     */
+    fun normalizeServerUrl(serverInput: String): String? {
         val rawServer = serverInput.trim()
         if (rawServer.isEmpty()) return null
         val withScheme = if (rawServer.startsWith("http://") || rawServer.startsWith("https://")) {
@@ -60,14 +71,13 @@ object PairingPayloadParser {
         } else {
             parsed.newBuilder().port(DEFAULT_PORT).build()
         }
-        val baseUrl = base.newBuilder()
+        return base.newBuilder()
             .encodedPath("/")
             .query(null)
             .fragment(null)
             .build()
             .toString()
             .trimEnd('/')
-        return PairingTarget(baseUrl = baseUrl, roomId = roomId)
     }
 
     private fun roomIdFromFragment(fragment: String?): String? {
