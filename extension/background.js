@@ -26,6 +26,10 @@ let serverReachable = false;
 let pairingUrls = [];
 let lastAuthPushAt = 0;
 let cookieDebounceTimer = null;
+let pairingWarned = false;
+
+// Load configuration once so every consumer can wait for the same promise
+const configReady = loadConfig();
 
 // Generate clean unique room ID
 function generateRoomId() {
@@ -42,14 +46,16 @@ function loadConfig() {
   return new Promise((resolve) => {
     chrome.storage.local.get(['roomId', 'serverUrl'], (res) => {
       const stored = res || {};
+      serverUrl = (stored.serverUrl || DEFAULT_SERVER_URL).replace(/\/+$/, '');
       if (!stored.roomId) {
         roomId = generateRoomId();
-        chrome.storage.local.set({ roomId });
+        chrome.storage.local.set({ roomId }, () => {
+          resolve();
+        });
       } else {
         roomId = stored.roomId;
+        resolve();
       }
-      serverUrl = (stored.serverUrl || DEFAULT_SERVER_URL).replace(/\/+$/, '');
-      resolve();
     });
   });
 }
@@ -65,7 +71,15 @@ function ensureConnected() {
     reconnectTimer = null;
   }
 
-  const socket = new WebSocket(T.wsUrlFor(serverUrl, roomId));
+  let socket;
+  try {
+    socket = new WebSocket(T.wsUrlFor(serverUrl, roomId));
+  } catch (err) {
+    console.warn('[Background] WebSocket creation failed:', err);
+    ws = null;
+    scheduleReconnect();
+    return;
+  }
   ws = socket;
 
   socket.onopen = () => {
@@ -96,8 +110,8 @@ function ensureConnected() {
   socket.onclose = () => {
     if (ws === socket) {
       ws = null;
+      scheduleReconnect();
     }
-    scheduleReconnect();
   };
 
   socket.onerror = (err) => {
@@ -153,11 +167,19 @@ function publishState(flat, force) {
 // Relay a server command to the YouTube Music tab
 function forwardCommand(command, payload) {
   if (contentPort) {
-    contentPort.postMessage({
-      type: 'COMMAND',
-      command,
-      payload: payload || {},
-    });
+    const port = contentPort;
+    try {
+      port.postMessage({
+        type: 'COMMAND',
+        command,
+        payload: payload || {},
+      });
+    } catch (err) {
+      console.warn('[Background] Failed to forward command to content script:', err);
+      if (contentPort === port) {
+        contentPort = null;
+      }
+    }
   } else {
     console.warn('[Background] No YouTube Music tab connected, dropping command:', command);
   }
@@ -189,10 +211,14 @@ function refreshPairing() {
       pairingUrls = Array.isArray(data.serverUrls)
         ? data.serverUrls.filter((u) => typeof u === 'string')
         : [];
+      pairingWarned = false;
       return pairingUrls;
     })
     .catch((err) => {
-      console.warn('[Background] Pairing refresh failed:', err);
+      if (!pairingWarned) {
+        console.warn('[Background] Pairing refresh failed:', err);
+        pairingWarned = true;
+      }
       pairingUrls = [];
       return pairingUrls;
     });
@@ -248,19 +274,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!request) return false;
 
   if (request.action === 'GET_STATUS') {
-    const wsConnected = !!(ws && ws.readyState === WebSocket.OPEN);
-    sendResponse({
-      wsConnected,
-      isConnected: wsConnected,
-      serverUrl,
-      roomId,
-      ytmConnected: contentPort !== null,
-      phoneConnected,
-      serverReachable,
-      pairingUrls,
-      lastState: cachedFlatState,
+    configReady.then(() => {
+      const wsConnected = !!(ws && ws.readyState === WebSocket.OPEN);
+      sendResponse({
+        wsConnected,
+        isConnected: wsConnected,
+        serverUrl,
+        roomId,
+        ytmConnected: contentPort !== null,
+        phoneConnected,
+        serverReachable,
+        pairingUrls,
+        lastState: cachedFlatState,
+      });
     });
-    return false;
+    return true;
   }
 
   if (request.action === 'CONTENT_SCRIPT_STATE') {
@@ -296,7 +324,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 // Initialize
-loadConfig().then(() => {
+configReady.then(() => {
   ensureConnected();
   pollServer();
   setInterval(pollServer, HEALTH_POLL_MS);

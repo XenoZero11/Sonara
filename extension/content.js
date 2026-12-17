@@ -162,9 +162,10 @@
 
     const repeatBtn = playerBar ? playerBar.querySelector('.repeat') : null;
     if (repeatBtn) {
-      const ariaLabel = (repeatBtn.getAttribute('aria-label') || '').toLowerCase();
-      if (ariaLabel.includes('one')) repeatMode = 'ONE';
-      else if (ariaLabel.includes('all') || repeatBtn.getAttribute('aria-pressed') === 'true') repeatMode = 'ALL';
+      repeatMode = Cmd.repeatModeFromAria(
+        repeatBtn.getAttribute('aria-label'),
+        repeatBtn.getAttribute('aria-pressed')
+      );
     }
 
     const currentTime = video ? Math.round(video.currentTime * 10) / 10 : 0;
@@ -283,9 +284,12 @@
       }
 
       case 'seek': {
-        const seconds = typeof p.time === 'number'
-          ? p.time
-          : (typeof p.positionMs === 'number' ? p.positionMs / 1000 : null);
+        const seconds =
+          typeof p.time === 'number' && Number.isFinite(p.time)
+            ? p.time
+            : typeof p.positionMs === 'number' && Number.isFinite(p.positionMs)
+              ? p.positionMs / 1000
+              : null;
         if (video && seconds !== null) {
           const target = Number.isFinite(video.duration)
             ? Math.max(0, Math.min(video.duration, seconds))

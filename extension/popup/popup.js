@@ -11,10 +11,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const miniTitle = document.getElementById('miniTitle');
   const miniArtist = document.getElementById('miniArtist');
 
-  const T = globalThis.YtmTranslator;
+  const T = globalThis.YtmTranslator || null;
   let renderedQrUrl = '';
 
   function renderQR(pairingUrl, roomId) {
+    if (!T) return;
     const fullUrl = T.buildPairingUrl(pairingUrl, roomId);
     if (!fullUrl) {
       qrWrapper.style.display = 'none';
@@ -35,7 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
           light: '#ffffff'
         }
       }, (err) => {
-        if (err) console.error('QR Render error:', err);
+        if (err) {
+          console.error('QR Render error:', err);
+          renderedQrUrl = '';
+        }
       });
     }
   }
@@ -71,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Render QR Code
     const pairingUrl = Array.isArray(status.pairingUrls) ? status.pairingUrls[0] : null;
-    renderQR(pairingUrl, status.roomId);
+    if (T) renderQR(pairingUrl, status.roomId);
 
     // Mini Player
     if (status.lastState && status.lastState.title && status.lastState.title !== 'No track playing') {
