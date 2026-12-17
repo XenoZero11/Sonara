@@ -9,6 +9,12 @@ export interface Envelope<T = unknown> {
   payload?: T;
   /** Android may send this to correlate a reply; echoed on ERROR responses. */
   requestId?: string;
+  /**
+   * Server -> extension only: the content script's own command name
+   * (`toggle_play`, `next`, `seek`, ...). The plan's contract puts it at the
+   * top level, next to `payload`, which still carries the arguments.
+   */
+  command?: string;
 }
 
 export type ClientRole = 'mobile' | 'extension';

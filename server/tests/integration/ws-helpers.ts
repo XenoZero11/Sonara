@@ -67,6 +67,8 @@ export interface ParsedMessage {
   type: string;
   payload?: any;
   requestId?: string;
+  /** Present on server -> extension `COMMAND` messages. */
+  command?: string;
 }
 
 /**

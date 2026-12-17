@@ -481,7 +481,7 @@ Use `ws` library. Maintain `Map<roomId, { extension?: WebSocket, mobiles: Set<We
 - Consumes: `ControlServer` room state, `ExtensionHandler` (Task 10)
 - Produces: Message handlers for `PLAY`, `PAUSE`, `NEXT`, `PREVIOUS`, `SEEK`, `SET_VOLUME`, `SET_MUTED`, `SET_SHUFFLE`, `SET_REPEAT`, `PLAY_TRACK`, `PLAY_PLAYLIST`, `PLAY_RADIO`, `LIKE`, `DISLIKE`, `REQUEST_STATE`, `PING`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('mobile PLAY command forwards to extension', async () => {
@@ -494,15 +494,15 @@ test('mobile PLAY command forwards to extension', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement mobile-handler.ts**
+- [x] **Step 3: Implement mobile-handler.ts**
 
 Validate payload, forward to extension WebSocket in same room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
