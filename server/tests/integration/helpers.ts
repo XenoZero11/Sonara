@@ -4,6 +4,7 @@ import { CookieManager } from '../../src/auth/cookie-manager';
 import { loadConfig } from '../../src/config';
 import type { PythonBridge } from '../../src/python-bridge';
 import { createLogger } from '../../src/utils/logger';
+import { StateStore } from '../../src/ws/state-store';
 
 /** Logger that never writes, so failing-path tests stay quiet. */
 export const silentLogger = createLogger({ level: 'error', write: () => undefined });
@@ -13,6 +14,8 @@ export const VALID_COOKIES = 'SID=abc; HSID=def; __Secure-3PAPISID=ghi';
 export interface TestHarness {
   app: Express;
   cookieManager: CookieManager;
+  /** Latest state per room; the polling fallback and WS STATE reads come from here. */
+  stateStore: StateStore;
   /** The mock bridge: assert call args with `bridge.search.mock.calls`. */
   bridge: jest.Mocked<PythonBridge>;
 }
@@ -27,6 +30,8 @@ export function makeHarness(options: { cookies?: string | null } = {}): TestHarn
   const cookieManager = new CookieManager(60_000);
   const cookies = options.cookies === undefined ? VALID_COOKIES : options.cookies;
   if (cookies) cookieManager.setCookies(cookies);
+
+  const stateStore = new StateStore();
 
   const bridge = {
     search: jest.fn(),
@@ -46,9 +51,10 @@ export function makeHarness(options: { cookies?: string | null } = {}): TestHarn
   const app = createApp({
     cookieManager,
     pythonBridge: bridge,
+    stateStore,
     logger: silentLogger,
     config: { ...loadConfig(), port: 0 },
   });
 
-  return { app, cookieManager, bridge };
+  return { app, cookieManager, stateStore, bridge };
 }

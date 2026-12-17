@@ -48,3 +48,16 @@ export function optionalInt(req: Request, name: string, fallback: number, max?: 
   if (!Number.isInteger(parsed) || parsed < 1) throw invalid(`${name} must be a positive integer`);
   return max === undefined ? parsed : Math.min(parsed, max);
 }
+
+const TRUE_VALUES = ['1', 'true', 'yes', 'on'];
+const FALSE_VALUES = ['0', 'false', 'no', 'off'];
+
+/** Accepts `1/true/yes/on` and `0/false/no/off`; anything else is a 400. */
+export function optionalBool(req: Request, name: string, fallback: boolean): boolean {
+  const value = rawValue(req, name);
+  if (value === undefined) return fallback;
+  const normalized = value.toLowerCase();
+  if (TRUE_VALUES.includes(normalized)) return true;
+  if (FALSE_VALUES.includes(normalized)) return false;
+  throw invalid(`${name} must be a boolean (true/false)`);
+}

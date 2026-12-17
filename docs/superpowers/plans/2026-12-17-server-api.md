@@ -367,7 +367,7 @@ router.get('/search', async (req, res, next) => {
 - Consumes: `PythonBridge`, `CookieManager`
 - Produces: `GET /api/playback/stream/:videoId`, `GET /api/playback/watch-playlist`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('GET /api/playback/stream/:videoId returns signed URL', async () => {
@@ -378,9 +378,9 @@ test('GET /api/playback/stream/:videoId returns signed URL', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement playback.ts**
+- [x] **Step 3: Implement playback.ts**
 
 ```typescript
 // src/routes/playback.ts
@@ -394,9 +394,9 @@ router.get('/playback/stream/:videoId', async (req, res, next) => {
 router.get('/playback/watch-playlist', async (req, res, next) => { ... });
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

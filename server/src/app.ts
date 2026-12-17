@@ -4,11 +4,13 @@ import type { CookieManager } from './auth/cookie-manager';
 import type { PythonBridge } from './python-bridge';
 import { AppError, toAppError } from './utils/errors';
 import { createLogger, type Logger } from './utils/logger';
+import { StateStore } from './ws/state-store';
 
 /** Dependencies every route module receives; keeps route files free of singletons. */
 export interface AppDeps {
   cookieManager: CookieManager;
   pythonBridge: PythonBridge;
+  stateStore: StateStore;
   logger: Logger;
   config: Config;
 }
@@ -16,6 +18,8 @@ export interface AppDeps {
 export interface CreateAppOptions {
   cookieManager: CookieManager;
   pythonBridge: PythonBridge;
+  /** Defaults to a fresh in-memory store; index.ts passes the one shared with the WS server. */
+  stateStore?: StateStore;
   logger?: Logger;
   config?: Config;
 }
@@ -32,6 +36,7 @@ export function createApp(options: CreateAppOptions): Express {
   const deps: AppDeps = {
     cookieManager: options.cookieManager,
     pythonBridge: options.pythonBridge,
+    stateStore: options.stateStore ?? new StateStore(),
     logger: options.logger ?? createLogger(),
     config: options.config ?? loadConfig(),
   };
@@ -41,9 +46,11 @@ export function createApp(options: CreateAppOptions): Express {
 
   const { createSearchRouter } = require('./routes/search') as typeof import('./routes/search');
   const { createLibraryRouter } = require('./routes/library') as typeof import('./routes/library');
+  const { createPlaybackRouter } = require('./routes/playback') as typeof import('./routes/playback');
 
   app.use('/api', createSearchRouter(deps));
   app.use('/api/library', createLibraryRouter(deps));
+  app.use('/api/playback', createPlaybackRouter(deps));
 
   app.use(notFoundHandler);
   app.use(errorHandler(deps.logger));
