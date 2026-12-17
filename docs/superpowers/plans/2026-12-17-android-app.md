@@ -617,7 +617,7 @@ class SearchRepository @Inject constructor(
 11. `ObservePlaybackStateUseCase` — `operator fun invoke(): Flow<PlaybackState>` (from WS)
 12. `ObserveQueueUseCase` — `operator fun invoke(): Flow<QueueState>` (from WS)
 
-- [ ] **Step 1: Write failing test (mock repo)**
+- [x] **Step 1: Write failing test (mock repo)**
 
 ```kotlin
 // test/usecase/SearchTracksUseCaseTest.kt
@@ -628,15 +628,15 @@ class SearchRepository @Inject constructor(
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all use cases**
+- [x] **Step 3: Implement all use cases**
 
 Simple delegation + error mapping (Result wrapper).
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
