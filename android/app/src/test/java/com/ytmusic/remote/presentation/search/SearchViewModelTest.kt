@@ -159,14 +159,111 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `a successful search is recorded in history`() {
+    fun `an explicitly submitted search is recorded in history`() {
         api.searchResponse = searchResponse("a")
 
-        vm.onQueryChange("  rick astley  ")
-        advanceDebounce()
+        vm.onSearchSubmit("  rick astley  ")
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf("rick astley"), historyDao.rows.keys.toList())
         assertEquals(listOf("rick astley"), vm.uiState.value.history)
+    }
+
+    @Test
+    fun `a debounced auto search is not recorded in history`() {
+        api.searchResponse = searchResponse("a")
+
+        vm.onQueryChange("rick")
+        advanceDebounce()
+
+        assertEquals(listOf("rick"), api.searchCalls.map { it.query })
+        assertTrue(historyDao.rows.isEmpty())
+        assertTrue(vm.uiState.value.history.isEmpty())
+    }
+
+    @Test
+    fun `typing partial prefixes never pollutes the history`() {
+        api.searchResponse = searchResponse("a")
+
+        vm.onQueryChange("r")
+        mainRule.dispatcher.scheduler.advanceTimeBy(100)
+        vm.onQueryChange("ri")
+        mainRule.dispatcher.scheduler.advanceTimeBy(100)
+        vm.onQueryChange("ric")
+        advanceDebounce()
+
+        assertEquals(listOf("ric"), api.searchCalls.map { it.query })
+        assertTrue(historyDao.rows.isEmpty())
+    }
+
+    @Test
+    fun `tapping a history suggestion records it again in history`() {
+        api.searchResponse = searchResponse("a")
+
+        vm.onHistoryClick("rick")
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("rick"), historyDao.rows.keys.toList())
+    }
+
+    @Test
+    fun `a new query clears the previous results while it is loading`() {
+        api.searchResponse = searchResponse("old")
+        vm.onQueryChange("old")
+        advanceDebounce()
+        assertEquals(1, vm.uiState.value.results.size)
+
+        api.searchResponse = searchResponse("new")
+        vm.onQueryChange("new")
+
+        // Debounce has not elapsed yet: the old query's rows must be gone.
+        assertTrue(vm.uiState.value.results.isEmpty())
+        assertFalse(vm.uiState.value.hasMore)
+        assertTrue(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `a failed page one search clears the stale results and pagination`() {
+        api.searchResponse = searchResponse("old")
+        vm.onQueryChange("old")
+        advanceDebounce()
+        assertEquals(1, vm.uiState.value.results.size)
+
+        api.failure = IOException("Connection refused")
+        vm.onQueryChange("new")
+        advanceDebounce()
+
+        assertTrue(vm.uiState.value.results.isEmpty())
+        assertFalse(vm.uiState.value.hasMore)
+        assertFalse(vm.uiState.value.isLoading)
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
+    }
+
+    @Test
+    fun `a failed load more keeps the existing results and stops further pages`() {
+        val page1 = (1..20).map { "p1_$it" }
+        api.searchResponsesByPage = mapOf(1 to searchResponse(*page1.toTypedArray()))
+
+        vm.onQueryChange("rick")
+        advanceDebounce()
+        assertTrue(vm.uiState.value.hasMore)
+
+        api.failure = IOException("Connection refused")
+        vm.onLoadMore()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.results.size)
+        assertFalse(vm.uiState.value.hasMore)
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
+
+        // A further load-more attempt is refused: no third page is requested.
+        // The `failure` flag causes the second call to throw before it's recorded,
+        // so `api.searchCalls` only holds the first successful call.
+        vm.onLoadMore()
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(1), api.searchCalls.map { it.page })
     }
 
     @Test
@@ -374,6 +471,22 @@ class SearchViewModelTest {
 
         assertNotNull(vm.uiState.value.error)
         assertNull(vm.uiState.value.message)
+    }
+
+    @Test
+    fun `a failed playlist load surfaces an error instead of an empty menu`() {
+        api.searchResponse = searchResponse("dQw4w9WgXcQ")
+        vm.onQueryChange("rick")
+        advanceDebounce()
+        val track = vm.uiState.value.results.single()
+        api.failure = IOException("Connection refused")
+
+        vm.onResultLongClick(track)
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(track, vm.uiState.value.menuTrack)
+        assertTrue(vm.uiState.value.playlists.isEmpty())
+        assertEquals(SearchViewModel.NOT_CONNECTED, vm.uiState.value.error)
     }
 
     @Test

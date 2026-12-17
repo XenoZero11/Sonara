@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -289,8 +290,8 @@ class WebSocketManager @Inject constructor(
     }
 
     private fun buildRequest(baseUrl: String, roomId: String): Request? {
-        val base = baseUrl.toHttpUrlOrNull() ?: return null
-        val scheme = when (base.scheme) {
+        val httpBase = normalizeBaseUrl(baseUrl) ?: return null
+        val scheme = when (httpBase.scheme) {
             "http" -> "ws"
             "https" -> "wss"
             else -> return null
@@ -299,7 +300,7 @@ class WebSocketManager @Inject constructor(
         // swap the scheme afterwards. Request.Builder.url(String) normalises
         // ws/wss back to http/https on the Request, which is also what
         // OkHttp's WebSocket client expects.
-        val httpStyle = base.newBuilder()
+        val httpStyle = httpBase.newBuilder()
             .encodedPath(CONTROL_PATH)
             .query(null)
             .addQueryParameter("role", ROLE_MOBILE)
@@ -310,6 +311,25 @@ class WebSocketManager @Inject constructor(
             "$scheme://",
         )
         return Request.Builder().url(wsUrl).build()
+    }
+
+    /**
+     * Coerce a base URL's scheme from ws/wss to http/https.
+     *
+     * OkHttp's `HttpUrl` only parses http/https, so a base URL stored as
+     * `ws://host:port` or `wss://host:port` would otherwise fail to parse and
+     * the manager would silently stay `Disconnected`. The mapping is
+     * case-insensitive; an otherwise invalid URL still returns null.
+     */
+    private fun normalizeBaseUrl(baseUrl: String): HttpUrl? {
+        val trimmed = baseUrl.trim()
+        val lower = trimmed.lowercase()
+        val coerced = when {
+            lower.startsWith("ws://") -> "http://" + trimmed.substring(WS_SCHEME.length)
+            lower.startsWith("wss://") -> "https://" + trimmed.substring(WSS_SCHEME.length)
+            else -> trimmed
+        }
+        return coerced.toHttpUrlOrNull()
     }
 
     private fun backoffDelayMs(attempt: Int): Long {
@@ -328,5 +348,7 @@ class WebSocketManager @Inject constructor(
         const val CLOSE_NORMAL = 1000
         const val SOCKET_NOT_CONNECTED = "Socket is not connected"
         const val EMIT_BUFFER = 16
+        const val WS_SCHEME = "ws://"
+        const val WSS_SCHEME = "wss://"
     }
 }

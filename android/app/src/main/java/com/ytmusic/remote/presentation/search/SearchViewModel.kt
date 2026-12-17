@@ -89,8 +89,25 @@ class SearchViewModel @Inject constructor(
         scheduleSearch(debounceMs = DEBOUNCE_MS)
     }
 
+    /**
+     * Explicit submit: record in search history and trigger a page-1 search
+     * with zero delay. Called from IME search action (KeyboardActions.onSearch)
+     * and history-item clicks. This is the only path that should record
+     * history — not the debounced auto-search in onQueryChange.
+     */
+    fun onSearchSubmit(query: String) {
+        _uiState.update { it.copy(query = query, error = null) }
+        viewModelScope.launch {
+            recordHistory(query)
+        }
+        scheduleSearch(debounceMs = 0L)
+    }
+
     fun onHistoryClick(query: String) {
         _uiState.update { it.copy(query = query, error = null) }
+        viewModelScope.launch {
+            recordHistory(query)
+        }
         scheduleSearch(debounceMs = 0L)
     }
 
@@ -127,9 +144,16 @@ class SearchViewModel @Inject constructor(
     fun onResultLongClick(track: Track) {
         _uiState.update { it.copy(menuTrack = track, playlists = emptyList()) }
         viewModelScope.launch {
-            getPlaylists().first().onSuccess { playlists ->
-                _uiState.update { it.copy(playlists = playlists) }
-            }
+            getPlaylists().first().fold(
+                onSuccess = { playlists ->
+                    _uiState.update { it.copy(playlists = playlists) }
+                },
+                onFailure = {
+                    // The desktop is unreachable: surface the error instead of
+                    // leaving the menu looking like an empty playlist list.
+                    _uiState.update { it.copy(error = NOT_CONNECTED) }
+                },
+            )
         }
     }
 
@@ -191,7 +215,18 @@ class SearchViewModel @Inject constructor(
             }
             return
         }
-        _uiState.update { it.copy(isLoading = true, isLoadingMore = false) }
+        // Reset the visible results and pagination for a new page-1 search so
+        // the previous query's rows and page counter don't linger under the
+        // new query while it is in flight or after a failed search.
+        _uiState.update {
+            it.copy(
+                results = emptyList(),
+                isLoading = true,
+                isLoadingMore = false,
+                hasMore = false,
+            )
+        }
+        nextPage = 1
         val filter = _uiState.value.filter
         searchJob = viewModelScope.launch {
             if (debounceMs > 0L) delay(debounceMs)
@@ -219,13 +254,18 @@ class SearchViewModel @Inject constructor(
                     )
                 }
                 nextPage = page + 1
-                if (reset) recordHistory(query)
             },
             onFailure = {
+                // A page-1 failure leaves the already-reset (empty) results in
+                // place; a load-more failure keeps the existing results but
+                // drops `hasMore` so no further mismatched page is ever
+                // appended. `nextPage` only advances on success, so a failed
+                // search never queues a stale follow-up page.
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
                         isLoadingMore = false,
+                        hasMore = false,
                         error = SEARCH_FAILED,
                     )
                 }

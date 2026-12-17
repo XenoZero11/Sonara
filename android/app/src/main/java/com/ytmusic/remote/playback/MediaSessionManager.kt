@@ -108,8 +108,10 @@ class MediaSessionManager @Inject constructor(
  *
  * Player commands arriving from a controller (lock screen, notification,
  * Bluetooth) are intercepted by a [ForwardingPlayer], forwarded to the manager
- * and then passed on to the local player so media3's own state stays coherent.
- * Ratings go through `MediaSession.Callback.onSetRating`.
+ * and then the mirrored STATE drives the local player so media3's own state
+ * stays coherent. The [ForwardingPlayer] play/pause callbacks only send the
+ * remote command via transport — the local player's STATE mirrors the remote
+ * desktop's state, preventing desync.
  */
 class Media3SessionBridge(
     context: Context,
@@ -120,13 +122,17 @@ class Media3SessionBridge(
 
     private val forwardingPlayer = object : ForwardingPlayer(player) {
         override fun play() {
+            // Send remote command and let STATE mirror drive the local player.
+            // Do NOT call super.play() — that would start a local playback that
+            // could diverge from the desktop's state.
             callback?.onPlay()
-            super.play()
         }
 
         override fun pause() {
+            // Send remote command and let STATE mirror drive the local player.
+            // Do NOT call super.pause() — that would stop a local playback that
+            // could diverge from the desktop's state.
             callback?.onPause()
-            super.pause()
         }
 
         override fun seekTo(positionMs: Long) {

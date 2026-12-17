@@ -120,6 +120,11 @@ class ExoPlayerEngine(
                     .setMediaId(source.videoId)
                     .build(),
             )
+        // Stop the previous track before swapping the source: without this the
+        // old item can keep playing for a moment under the new one (overlap)
+        // and the timeline briefly shows two tracks.
+        player.pause()
+        player.clearMediaItems()
         player.setMediaSource(mediaSource)
         player.prepare()
         player.playWhenReady = true

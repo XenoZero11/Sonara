@@ -140,6 +140,38 @@ class WebSocketManagerTest {
     }
 
     @Test
+    fun `a ws base URL coerces to http so OkHttp accepts it`() = runTest {
+        val manager = newManager()
+
+        manager.connect("ws://192.168.1.50:8765", "ytm_abc123")
+
+        val url = factory.sockets.single().request.url
+        // The manager coerces ws:// → http:// so OkHttp's HttpUrl can parse it,
+        // then buildRequest swaps the scheme back to ws:// for the Request.
+        assertEquals("http", url.scheme)
+        assertEquals("192.168.1.50", url.host)
+        assertEquals(8765, url.port)
+        assertEquals("/ws/control", url.encodedPath)
+        assertEquals("ytm_abc123", url.queryParameter("roomId"))
+    }
+
+    @Test
+    fun `a wss base URL coerces to https so OkHttp accepts it`() = runTest {
+        val manager = newManager()
+
+        manager.connect("wss://music.example.lan:9443", "ytm_xyz789")
+
+        val url = factory.sockets.single().request.url
+        // The manager coerces wss:// → https:// so OkHttp's HttpUrl can parse it,
+        // then buildRequest swaps the scheme back to wss:// for the Request.
+        assertEquals("https", url.scheme)
+        assertEquals("music.example.lan", url.host)
+        assertEquals(9443, url.port)
+        assertEquals("/ws/control", url.encodedPath)
+        assertEquals("ytm_xyz789", url.queryParameter("roomId"))
+    }
+
+    @Test
     fun `connect without a paired server stays disconnected and opens nothing`() = runTest {
         prefs.clearSession()
         val manager = newManager()

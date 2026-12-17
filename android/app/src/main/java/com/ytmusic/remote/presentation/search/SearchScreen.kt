@@ -108,7 +108,7 @@ fun SearchScreen(
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
-                    onSearch = { viewModel.onHistoryClick(state.query) },
+                    onSearch = { viewModel.onSearchSubmit(state.query) },
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

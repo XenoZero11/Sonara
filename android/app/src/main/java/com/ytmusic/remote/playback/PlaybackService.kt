@@ -40,6 +40,7 @@ class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var latestState = PlaybackSnapshot(track = null)
+    private var stateArrived = false
     private var foregroundStarted = false
     private var loadingVideoId: String? = null
 
@@ -49,8 +50,12 @@ class PlaybackService : Service() {
 
         scope.launch {
             transport.state.collect { state ->
+                val first = !stateArrived
+                stateArrived = true
                 latestState = state
-                updateNotification()
+                // The cold-start notification is built from an empty snapshot
+                // (track null); refresh it as soon as the first real state lands.
+                if (state.track != null) updateNotification()
                 syncLocalPlayback(state)
             }
         }
@@ -83,6 +88,9 @@ class PlaybackService : Service() {
                 audioFocus.abandonFocus()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
+                // The service is deliberately stopping: Android must not
+                // restart it with a null intent.
+                return START_NOT_STICKY
             }
             ACTION_START -> Unit
         }
@@ -135,7 +143,12 @@ class PlaybackService : Service() {
         scope.cancel()
         player.pause()
         mediaSessionManager.release()
-        player.release()
+        // Do NOT call player.release() here — the ExoPlayer singleton is
+        // app-scoped / Hilt @Singleton and releasing it would make the
+        // wrapper inoperable after service restart. Pause only; ownership
+        // belongs to the app or a dedicated scope elsewhere.
+        // currentSource = null is handled in the wrapper's release() if called
+        // at app shutdown, not per-service lifecycle.
         audioFocus.abandonFocus()
         foregroundStarted = false
         super.onDestroy()

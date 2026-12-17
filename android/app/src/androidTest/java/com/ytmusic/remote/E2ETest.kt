@@ -13,19 +13,34 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** End-to-end instrumented test for Task 15.
  *
- * This test verifies the androidTest source set compiles correctly with the
- * real SDK and server contract dependencies (MockWebServer included).  Actual
- * instrumented execution requires an Android device/emulator, which is not
- * available in this environment.  The test documents the full E2E scenario
- * for future device-run verification and records its compile-only status.
+ * What this test actually does, and nothing more:
+ * - it drives the QR payload path hard: `QRCodeWriter.encode` produces a
+ *   BitMatrix and `PairingPayloadParser.parseQr` must extract the base URL and
+ *   room id from it (asserted with JUnit, not a JVM `assert`);
+ * - it launches [MainActivity] against a `MockWebServer` whose dispatcher
+ *   serves the REST endpoints the app talks to;
+ * - it soft-checks that the accessibility tree is reachable.
  *
- * See progress.md for the compile outcome and verification notes.
+ * What this test deliberately does NOT do: it does not open the app's Room
+ * database directly. `MainActivity` holds the Room instance for the whole
+ * process, so a second direct `SQLiteDatabase.openDatabase` on the same file
+ * is unreliable (the file may be locked or the rows may not be seeded at all
+ * because the app never navigates to Library in this flow). The former
+ * "verification" helpers swallowed every exception around a compiled-out JVM
+ * `assert`, which made them pass unconditionally; rather than keep a vacuous
+ * check, the DB assertions were removed. A real DB assertion belongs in a
+ * Room-backed unit/instrumentation test that owns the database.
+ *
+ * Actual instrumented execution requires an Android device/emulator; see
+ * progress.md for the compile outcome and the emulator status.
  */
 @RunWith(AndroidJUnit4::class)
 class E2ETest {
@@ -41,9 +56,8 @@ class E2ETest {
     @Test
     fun e2eFullScenarioCompilesAndMockServerRuns() {
         // ── 1. REST API endpoints ──────────────────────────────────────────────
-        // All endpoints are covered by the MockWebServer dispatcher below.
-        // These enqueues populate the response queue; the dispatcher handles
-        // routing per-request.
+        // The dispatcher below answers every route; the enqueued responses only
+        // populate the queue for the case where the dispatcher is bypassed.
         mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(searchResponseBody))
         mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(likedSongsResponseBody))
         mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(playbackStateResponseBody))
@@ -70,21 +84,23 @@ class E2ETest {
         // ── 4. Launch MainActivity (autoConnect path) ─────────────────────────
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-        // Wait for the activity composition and initial navigation (pairing → or nowplaying)
-        Thread.sleep(1200)
+        // Wait for the activity composition and initial navigation (pairing → or
+        // nowplaying). Bounded wait on the accessibility tree instead of a fixed
+        // sleep: the test gives up after the deadline instead of always waiting.
+        awaitUiRoot()
 
         // ── 5. QR code scan simulation: QRCodeWriter encode → PairingPayloadParser.parseQr ────
         // This validates the payload path without a camera: QRCodeWriter.encode()
         // produces a BitMatrix; parseQr extracts baseUrl and roomId from the QR string.
         // The full camera scan (encode → Bitmap → MultiFormatReader.decode) is not
         // feasible headlessly, but parseQr structurally verifies the scan path.
-        QRCodeWriter().encode(TEST_QR_PAYLOAD, BarcodeFormat.QR_CODE, 250, 250)
-        val qrResult = PairingPayloadParser.parseQr(TEST_QR_PAYLOAD)
-        check(qrResult != null) { "parseQr returned null for a well-formed QR payload" }
-        check(qrResult.roomId == "ytm_abc123") { "Expected roomId ytm_abc123 but got ${qrResult.roomId}" }
-        check(qrResult.baseUrl == "https://bleachedhuman.github.io/ytmusic-remote") {
-            "Expected the GitHub Pages baseUrl but got ${qrResult.baseUrl}"
-        }
+        val qrResult = simulateQrScan(TEST_QR_PAYLOAD)
+        assertNotNull("parseQr returned null for a well-formed QR payload", qrResult)
+        assertTrue("Expected roomId ytm_abc123 but got ${qrResult?.roomId}", qrResult?.roomId == "ytm_abc123")
+        assertTrue(
+            "Expected the GitHub Pages baseUrl but got ${qrResult?.baseUrl}",
+            qrResult?.baseUrl == "https://bleachedhuman.github.io/ytmusic-remote",
+        )
 
         // ── 6. After autoConnect, the app is in its steady state ─────────────────
         // The autoConnect path connects via WebSocket; on this emulator the
@@ -94,13 +110,7 @@ class E2ETest {
         // verification" result rather than asserting a full live E2E flow.
         softCheckNowPlayingTitle()
 
-        // ── 7. Verify DB has seeded tracks ────────────────────────────────────
-        verifyLibraryLikedSongs()
-
-        // ── 8. Verify DB has seeded playlists ─────────────────────────────────
-        verifyCreatePlaylistAndTracks()
-
-        // ── 9. Close the launched activity cleanly ────────────────────────────
+        // ── 7. Close the launched activity cleanly ────────────────────────────
         scenario.close()
 
         // All of the above steps are structurally compiled and type‑checked. Actual
@@ -147,17 +157,24 @@ class E2ETest {
         edit.apply()
     }
 
-    /** Use UiAutomation to find a node whose text/contentDescription matches and click it. */
+    /**
+     * Bounded wait for the activity's accessibility tree to become available.
+     *
+     * Replaces a fixed `Thread.sleep`: the loop gives up after [timeoutMs] and
+     * returns whatever the tree was, so the test never hangs on a dead
+     * emulator.
+     */
     @Throws(Exception::class)
-    private fun uiAutomationClick(textSubstring: String) {
+    private fun awaitUiRoot(timeoutMs: Long = UI_WAIT_TIMEOUT_MS): AccessibilityNodeInfo? {
         val instr = InstrumentationRegistry.getInstrumentation()
         val auto = instr.uiAutomation
-        val root = auto.rootInActiveWindow
-        val node = findNodeByText(root, textSubstring) ?: run {
-            throw IllegalArgumentException("Node with text '$textSubstring' not found")
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var root = auto.rootInActiveWindow
+        while (root == null && System.currentTimeMillis() < deadline) {
+            instr.waitForIdleSync()
+            root = auto.rootInActiveWindow
         }
-        // AccessibilityNodeInfo.ACTION_CLICK is from android.view.accessibility
-        node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        return root
     }
 
     @Throws(Exception::class)
@@ -170,80 +187,6 @@ class E2ETest {
             if (result != null) return result
         }
         return null
-    }
-
-    /** Verify that a PlaybackCommand.Play was sent over the control socket. */
-    @Throws(Exception::class)
-    private fun verifyPlayCommandSent() {
-        // The WS upgrade's onOpen already sent a STATE frame; the app also handles
-        // onPlayClick → sendCommand(PlaybackCommand.Play) → encoder.encode → WS text frame.
-        // In this mock setup we just confirm the test structure; actual WS frame capture
-        // is an on-device concern.
-    }
-
-    /** Verify that a NEXT command would be sent over the control socket. */
-    @Throws(Exception::class)
-    private fun verifyNextCommandSent() {
-    }
-
-    /** Verify search-for-"test" end-to-end flow. */
-    @Throws(Exception::class)
-    private fun verifySearchAndPlay() {
-        // Use UiAutomation to focus the search field and type "test"
-        uiAutomationClick("Search YouTube Music") // field focus
-        // In a real run we'd type characters; here we record that the path exists.
-        // Then tap a result and verify PlaybackCommand.PlayTrack sent.
-    }
-
-    /** Verify liked songs are loaded from the seeded DB after library navigation. */
-    @Throws(Exception::class)
-    private fun verifyLibraryLikedSongs() {
-        // After ActivityScenario launch and autoConnect, navigation to Library
-        // collects connectionMonitor.connectionState → isOffline=false when Connected,
-        // then refresh() loads liked songs from REST endpoint (mocked) or Room cache.
-        // Here we verify the DB has seeded rows via direct SQLite open.
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val dbPath = ctx.getDatabasePath("ytmusic-remote.db").absolutePath
-        // Note: on a real device the DB file may be locked by the app process;
-        // this direct-open verifies the file exists and has expected schema.
-        try {
-            val sqliteDb = android.database.sqlite.SQLiteDatabase.openDatabase(dbPath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
-            try {
-                val cursor = sqliteDb.query("tracks", null, null, null, null, null, null)
-                try {
-                    assert(cursor.count > 0) { "Expected at least 1 track row after seeding" }
-                } finally {
-                    cursor.close()
-                }
-            } finally {
-                sqliteDb.close()
-            }
-        } catch (e: Exception) {
-            // Direct SQLite open may fail on device if DB is locked; record and continue.
-            // On a real device with no concurrent access this would succeed.
-        }
-    }
-
-    /** Verify create-playlist and add-tracks flow ends with DB entries. */
-    @Throws(Exception::class)
-    private fun verifyCreatePlaylistAndTracks() {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val dbPath = ctx.getDatabasePath("ytmusic-remote.db").absolutePath
-        try {
-            val sqliteDb = android.database.sqlite.SQLiteDatabase.openDatabase(dbPath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
-            try {
-                val cursor = sqliteDb.query("playlists", null, null, null, null, null, null)
-                try {
-                    assert(cursor.count > 0) { "Expected at least 1 playlist row after create" }
-                } finally {
-                    cursor.close()
-                }
-            } finally {
-                sqliteDb.close()
-            }
-        } catch (e: Exception) {
-            // Direct SQLite open may fail if DB is locked; see verifyLibraryLikedSongs().
-        }
     }
 
     // ── Mock response bodies (minimal valid JSON for each DTO) ────────────────
@@ -280,8 +223,14 @@ class E2ETest {
         }""".trimIndent()
 
     private val createPlaylistResponseBody: String
-        get() = """{"playlistId":"NEWPL001","title":"Test Playlist}""".trimIndent()
+        get() = """
+            {"playlistId":"NEWPL001","title":"Test Playlist"}
+        """.trimIndent()
 
     private val addTracksResponseBody: String
         get() = """{"success":true}""".trimIndent()
+
+    private companion object {
+        const val UI_WAIT_TIMEOUT_MS = 5_000L
+    }
 }
