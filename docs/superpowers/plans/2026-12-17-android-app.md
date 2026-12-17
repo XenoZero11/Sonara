@@ -771,7 +771,7 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 4. Save to preferences → `WebSocketManager.connect(baseUrl, roomId)`
 5. On `ConnectionState.Connected` → navigate to NowPlaying
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/pairing/PairingViewModelTest.kt
@@ -784,15 +784,15 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement PairingViewModel + PairingScreen + QRCodeScanner**
+- [x] **Step 3: Implement PairingViewModel + PairingScreen + QRCodeScanner**
 
 Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for IP + Room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

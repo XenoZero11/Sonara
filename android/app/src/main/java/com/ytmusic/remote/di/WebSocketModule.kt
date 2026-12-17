@@ -4,6 +4,7 @@ import com.ytmusic.remote.data.prefs.PreferencesManager
 import com.ytmusic.remote.data.prefs.SharedPreferencesManager
 import com.ytmusic.remote.data.ws.BackoffSleeper
 import com.ytmusic.remote.data.ws.WebSocketManager
+import com.ytmusic.remote.domain.PairingSocket
 import com.ytmusic.remote.domain.PlaybackTransport
 import dagger.Module
 import dagger.Provides
@@ -46,4 +47,12 @@ object WebSocketModule {
     @Provides
     @Singleton
     fun providePlaybackTransport(impl: WebSocketManager): PlaybackTransport = impl
+
+    @Provides
+    @Singleton
+    fun providePairingSocket(impl: WebSocketManager): PairingSocket = object : PairingSocket {
+        override val connectionStateFlow = impl.connectionStateFlow
+        override fun connect(baseUrl: String?, roomId: String?) = impl.connect(baseUrl, roomId)
+        override fun disconnect() = impl.disconnect()
+    }
 }
