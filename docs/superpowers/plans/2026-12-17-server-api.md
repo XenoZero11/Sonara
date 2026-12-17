@@ -160,7 +160,7 @@ git commit -m "feat(server): scaffold project with config"
 **Interfaces:**
 - Produces: `logger` (info, warn, error, debug), `AppError` class with `code`, `statusCode`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 // tests/unit/logger.test.ts
@@ -177,9 +177,9 @@ test('logger outputs JSON with timestamp', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement logger.ts + errors.ts**
+- [x] **Step 3: Implement logger.ts + errors.ts**
 
 ```typescript
 // src/utils/logger.ts
@@ -209,9 +209,9 @@ export const ErrorCodes = {
 } as const;
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
