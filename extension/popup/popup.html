@@ -92,6 +92,13 @@
       box-shadow: 0 0 10px #1db954;
     }
 
+    .server-url {
+      font-size: 11px;
+      color: #888;
+      text-align: center;
+      margin: -6px 0 12px;
+    }
+
     /* QR Code Card */
     .qr-card {
       background: #181818;
@@ -210,13 +217,14 @@
     <span class="status-dot red" id="statusDot"></span>
     <span id="statusText">Checking...</span>
   </div>
+  <div class="server-url" id="serverUrl"></div>
 
   <!-- QR Code Card (No URL shown, no Room text) -->
   <div class="qr-card">
-    <div class="qr-canvas-wrapper">
+    <div class="qr-canvas-wrapper" id="qrWrapper">
       <canvas id="qrCanvas"></canvas>
     </div>
-    <div class="qr-hint">Scan with phone camera to connect</div>
+    <div class="qr-hint" id="qrHint">Scan with phone camera to connect</div>
   </div>
 
   <!-- Open YouTube Music Button -->
@@ -237,6 +245,7 @@
   </div>
 
   <script src="qrcode.min.js"></script>
+  <script src="../lib/translator.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+{
+  "name": "ytmusic-remote-extension",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Unit tests for the YT Music Remote Chrome extension helpers",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

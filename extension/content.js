@@ -8,6 +8,8 @@
   let isConnected = false;
   let lastStateJson = '';
 
+  const Cmd = globalThis.YtmCommands;
+
   function connectToBackground() {
     if (!chrome.runtime?.id) {
       return; // Extension context invalidated or reloaded
@@ -39,21 +41,51 @@
     }
   }
 
-  // Fallback direct message listener
-  if (chrome.runtime?.onMessage) {
-    chrome.runtime.onMessage.addListener((msg) => {
-      if (msg.type === 'COMMAND') {
-        handleCommand(msg.command, msg.payload);
-      }
-    });
-  }
-
   function getVideoElement() {
     return document.querySelector('video.video-stream') || document.querySelector('video');
   }
 
   function getPlayerBar() {
     return document.querySelector('ytmusic-player-bar');
+  }
+
+  function getPlayPauseButton() {
+    return document.querySelector('#play-pause-button') ||
+           document.querySelector('ytmusic-player-bar #play-pause-button') ||
+           document.querySelector('.play-pause-button');
+  }
+
+  function getLikeButton() {
+    return document.querySelector('ytmusic-like-button-renderer #button-shape-like button') ||
+           document.querySelector('ytmusic-like-button-renderer .like');
+  }
+
+  function getDislikeButton() {
+    return document.querySelector('ytmusic-like-button-renderer #button-shape-dislike button') ||
+           document.querySelector('ytmusic-like-button-renderer .dislike');
+  }
+
+  function extractVideoId() {
+    try {
+      const fromUrl = new URL(location.href).searchParams.get('v');
+      if (fromUrl) return fromUrl;
+
+      const playerBar = getPlayerBar();
+      if (playerBar) {
+        const link = playerBar.querySelector('a[href*="watch?v="]');
+        if (link) {
+          const href = link.getAttribute('href');
+          if (href) {
+            const fromLink = new URL(href, location.origin).searchParams.get('v');
+            if (fromLink) return fromLink;
+          }
+        }
+      }
+
+      return null;
+    } catch (err) {
+      return null;
+    }
   }
 
   function extractState() {
@@ -110,14 +142,12 @@
     // Liked / Disliked status
     let isLiked = false;
     let isDisliked = false;
-    const likeBtn = document.querySelector('ytmusic-like-button-renderer #button-shape-like button') ||
-                    document.querySelector('ytmusic-like-button-renderer .like');
+    const likeBtn = getLikeButton();
     if (likeBtn) {
       isLiked = likeBtn.getAttribute('aria-pressed') === 'true';
     }
 
-    const dislikeBtn = document.querySelector('ytmusic-like-button-renderer #button-shape-dislike button') ||
-                       document.querySelector('ytmusic-like-button-renderer .dislike');
+    const dislikeBtn = getDislikeButton();
     if (dislikeBtn) {
       isDisliked = dislikeBtn.getAttribute('aria-pressed') === 'true';
     }
@@ -132,9 +162,10 @@
 
     const repeatBtn = playerBar ? playerBar.querySelector('.repeat') : null;
     if (repeatBtn) {
-      const ariaLabel = (repeatBtn.getAttribute('aria-label') || '').toLowerCase();
-      if (ariaLabel.includes('one')) repeatMode = 'ONE';
-      else if (ariaLabel.includes('all') || repeatBtn.getAttribute('aria-pressed') === 'true') repeatMode = 'ALL';
+      repeatMode = Cmd.repeatModeFromAria(
+        repeatBtn.getAttribute('aria-label'),
+        repeatBtn.getAttribute('aria-pressed')
+      );
     }
 
     const currentTime = video ? Math.round(video.currentTime * 10) / 10 : 0;
@@ -142,12 +173,14 @@
     const isPlaying = video ? (!video.paused && !video.ended && video.readyState > 2) : false;
     const volume = video ? Math.round(video.volume * 100) / 100 : 1;
     const isMuted = video ? video.muted : false;
+    const videoId = extractVideoId();
 
     return {
       title: title || 'No track playing',
       artist: artist || '',
       album: album || '',
       artwork: artwork || '',
+      videoId,
       currentTime,
       duration,
       isPlaying,
@@ -157,7 +190,7 @@
       isDisliked,
       isShuffle,
       repeatMode,
-      hasMedia: !!(title || video)
+      hasMedia: !!(video && (title || video.currentTime > 0 || !video.paused)) || !!videoId
     };
   }
 
@@ -195,14 +228,13 @@
   }
 
   function handleCommand(command, payload) {
+    const p = payload || {};
     const video = getVideoElement();
     const playerBar = getPlayerBar();
 
     switch (command) {
       case 'toggle_play': {
-        const playPauseBtn = document.querySelector('#play-pause-button') ||
-                             document.querySelector('ytmusic-player-bar #play-pause-button') ||
-                             document.querySelector('.play-pause-button');
+        const playPauseBtn = getPlayPauseButton();
         if (playPauseBtn) {
           playPauseBtn.click();
         } else if (video) {
@@ -213,7 +245,7 @@
 
       case 'play': {
         if (video && video.paused) {
-          const playPauseBtn = document.querySelector('#play-pause-button');
+          const playPauseBtn = getPlayPauseButton();
           if (playPauseBtn) playPauseBtn.click(); else video.play();
         }
         break;
@@ -221,7 +253,7 @@
 
       case 'pause': {
         if (video && !video.paused) {
-          const playPauseBtn = document.querySelector('#play-pause-button');
+          const playPauseBtn = getPlayPauseButton();
           if (playPauseBtn) playPauseBtn.click(); else video.pause();
         }
         break;
@@ -231,7 +263,11 @@
         const nextBtn = document.querySelector('ytmusic-player-bar .next-button') ||
                         document.querySelector('.next-button') ||
                         document.querySelector('#right-controls .next-button');
-        if (nextBtn) nextBtn.click();
+        if (nextBtn) {
+          nextBtn.click();
+        } else {
+          console.warn('[YTMusic Remote] next command: next button not found');
+        }
         break;
       }
 
@@ -239,63 +275,144 @@
         const prevBtn = document.querySelector('ytmusic-player-bar .previous-button') ||
                         document.querySelector('.previous-button') ||
                         document.querySelector('#left-controls .previous-button');
-        if (prevBtn) prevBtn.click();
+        if (prevBtn) {
+          prevBtn.click();
+        } else {
+          console.warn('[YTMusic Remote] prev command: previous button not found');
+        }
         break;
       }
 
       case 'seek': {
-        if (video && typeof payload?.time === 'number') {
-          video.currentTime = payload.time;
+        const seconds =
+          typeof p.time === 'number' && Number.isFinite(p.time)
+            ? p.time
+            : typeof p.positionMs === 'number' && Number.isFinite(p.positionMs)
+              ? p.positionMs / 1000
+              : null;
+        if (video && seconds !== null) {
+          const target = Number.isFinite(video.duration)
+            ? Math.max(0, Math.min(video.duration, seconds))
+            : Math.max(0, seconds);
+          video.currentTime = target;
         }
         break;
       }
 
       case 'volume': {
-        if (video && typeof payload?.volume === 'number') {
-          const vol = Math.max(0, Math.min(1, payload.volume));
+        if (video && typeof p.volume === 'number' && Number.isFinite(p.volume)) {
+          const vol = Math.max(0, Math.min(1, p.volume));
           video.volume = vol;
           video.muted = vol === 0;
         }
         break;
       }
 
+      case 'mute': {
+        if (video) {
+          video.muted = !!p.muted;
+        }
+        break;
+      }
+
       case 'like': {
-        const likeBtn = document.querySelector('ytmusic-like-button-renderer #button-shape-like button') ||
-                        document.querySelector('ytmusic-like-button-renderer .like');
-        if (likeBtn) likeBtn.click();
+        const currentVideoId = extractVideoId();
+        const stale = typeof p.videoId === 'string' &&
+                      typeof currentVideoId === 'string' &&
+                      p.videoId !== currentVideoId;
+        if (!stale) {
+          const likeBtn = getLikeButton();
+          if (likeBtn) {
+            likeBtn.click();
+          } else {
+            console.warn('[YTMusic Remote] like command: like button not found');
+          }
+        }
         break;
       }
 
       case 'dislike': {
-        const dislikeBtn = document.querySelector('ytmusic-like-button-renderer #button-shape-dislike button') ||
-                           document.querySelector('ytmusic-like-button-renderer .dislike');
-        if (dislikeBtn) dislikeBtn.click();
+        const currentVideoId = extractVideoId();
+        const stale = typeof p.videoId === 'string' &&
+                      typeof currentVideoId === 'string' &&
+                      p.videoId !== currentVideoId;
+        if (!stale) {
+          const dislikeBtn = getDislikeButton();
+          if (dislikeBtn) {
+            dislikeBtn.click();
+          } else {
+            console.warn('[YTMusic Remote] dislike command: dislike button not found');
+          }
+        }
         break;
       }
 
       case 'shuffle': {
         const shuffleBtn = playerBar ? playerBar.querySelector('.shuffle') : null;
-        if (shuffleBtn) shuffleBtn.click();
+        if (shuffleBtn) {
+          const current = shuffleBtn.getAttribute('aria-pressed') === 'true';
+          if (current !== !!p.enabled) {
+            shuffleBtn.click();
+          }
+        } else {
+          console.warn('[YTMusic Remote] shuffle command: shuffle button not found');
+        }
         break;
       }
 
       case 'repeat': {
         const repeatBtn = playerBar ? playerBar.querySelector('.repeat') : null;
-        if (repeatBtn) repeatBtn.click();
+        if (repeatBtn) {
+          const current = Cmd.repeatModeFromAria(
+            repeatBtn.getAttribute('aria-label'),
+            repeatBtn.getAttribute('aria-pressed')
+          );
+          const clicks = Cmd.nextRepeatClicks(current, p.mode);
+          for (let i = 0; i < clicks; i++) {
+            repeatBtn.click();
+          }
+        } else {
+          console.warn('[YTMusic Remote] repeat command: repeat button not found');
+        }
         break;
       }
+
+      case 'play_track':
+      case 'play_playlist':
+      case 'play_radio': {
+        const loc = Cmd.commandToLocation(command, p);
+        if (loc) location.assign(loc.url);
+        break;
+      }
+
+      default:
+        console.warn('[YTMusic Remote] unknown command:', command);
+        break;
     }
 
     setTimeout(() => sendStateUpdate(true), 150);
   }
 
+  const observedVideos = new WeakSet();
+  const VIDEO_EVENTS = [
+    'play',
+    'pause',
+    'seeked',
+    'volumechange',
+    'durationchange',
+    'ratechange',
+    'loadedmetadata',
+    'ended'
+  ];
+
   function attachVideoListeners() {
     const video = getVideoElement();
-    if (video) {
-      ['play', 'pause', 'seeked', 'volumechange', 'durationchange', 'ratechange'].forEach(evt => {
-        video.addEventListener(evt, () => sendStateUpdate(true));
-      });
-    }
+    if (!video || observedVideos.has(video)) return;
+
+    observedVideos.add(video);
+    VIDEO_EVENTS.forEach(evt => {
+      video.addEventListener(evt, () => sendStateUpdate(true));
+    });
   }
 
   setInterval(() => {
