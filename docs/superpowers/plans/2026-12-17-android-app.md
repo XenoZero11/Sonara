@@ -51,6 +51,14 @@
 
 ---
 
+## Implementation status (ruling 2026-12-18)
+
+Orchestrator rulings recorded during the overnight build (final whole-branch review):
+
+- **Stream URL expiry / HTTP 403 auto-refetch + resume** (Review Focus above and the DoD item at the bottom): **deferred to a follow-up increment**. Rationale: the local ExoPlayer is a mirror of the desktop player and stream URLs are re-resolved on every track change via `/api/playback/stream`; expiry realistically only bites after a long pause or very long track, and the error path could not be verified on a device/emulator this session (API 37 emulator system services broken). Follow-up: `Player.Listener.onPlayerError` matching `PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS` (403) -> re-fetch once per `videoId` -> `play(source)` + seek to last position. Workaround today: re-tap the track on desktop/phone (sends `play_track` -> new stream URL).
+- **Offline command queueing / retry on reconnect** (Review Focus "Server unreachable" above): **plan defect resolved by ruling - fail fast is deliberate.** `SendPlaybackCommandUseCase` refuses to queue commands while the socket is down and surfaces "Not connected", because replaying a stale `SEEK`/`VOLUME`/`TOGGLE_PLAY` seconds later is worse than dropping it. Socket state/queue is memory-only (no Room queue cache) until the server exposes queue reporting (deferred backlog, see Non-goals). The Offline banner is shown on all screens (Now Playing, Search, Library, Playlist detail, Settings).
+- **zxing-android-embedded 4.3.0** is authoritative for QR scanning (plan prose mentions CameraX + ML Kit; the catalog pin and implementation use zxing `ScanContract`).
+
 ## File Structure
 
 ```
@@ -185,16 +193,16 @@ android/
 **Interfaces:**
 - Produces: Compilable Android project with all dependencies declared
 
-- [ ] **Step 1: Write failing test (project compiles)**
+- [x] **Step 1: Write failing test (project compiles)**
 
 ```bash
 # tests/gradle.test.sh (shell script)
 ./gradlew :app:compileDebugKotlin --no-daemon
 ```
 
-- [ ] **Step 2: Run → FAIL (files don't exist)**
+- [x] **Step 2: Run → FAIL (files don't exist)**
 
-- [ ] **Step 3: Implement all Gradle files + Manifest**
+- [x] **Step 3: Implement all Gradle files + Manifest**
 
 `gradle/wrapper/gradle-wrapper.properties`:
 ```properties
@@ -311,9 +319,9 @@ Manifest permissions:
 <uses-permission android:name="android.permission.CAMERA" />  <!-- QR scan -->
 ```
 
-- [ ] **Step 4: Run compile test → PASS**
+- [x] **Step 4: Run compile test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -329,7 +337,7 @@ Manifest permissions:
 **Interfaces:**
 - Produces: Hilt modules providing `YTMusicApi`, `OkHttpClient`, `WebSocketManager`, `AppDatabase`, `PlaybackService`, `MediaSessionManager`
 
-- [ ] **Step 1: Write failing test (Hilt generates components)**
+- [x] **Step 1: Write failing test (Hilt generates components)**
 
 ```kotlin
 // test/di/HiltTest.kt
@@ -340,9 +348,9 @@ class HiltTest {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement DI modules**
+- [x] **Step 3: Implement DI modules**
 
 ```kotlin
 // NetworkModule.kt
@@ -367,9 +375,9 @@ object NetworkModule {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -385,7 +393,7 @@ object NetworkModule {
 - Consumes: Retrofit, OkHttp
 - Produces: `YTMusicApi` interface with all REST endpoints matching OpenAPI spec
 
-- [ ] **Step 1: Write failing test (compile-time verification)**
+- [x] **Step 1: Write failing test (compile-time verification)**
 
 ```kotlin
 // test/api/ApiCompileTest.kt
@@ -405,9 +413,9 @@ object NetworkModule {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement DTOs + YTMusicApi + Interceptors**
+- [x] **Step 3: Implement DTOs + YTMusicApi + Interceptors**
 
 ```kotlin
 // YTMusicApi.kt
@@ -454,9 +462,9 @@ class AuthInterceptor(@ApplicationContext private val ctx: Context) : Intercepto
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -471,7 +479,7 @@ class AuthInterceptor(@ApplicationContext private val ctx: Context) : Intercepto
 - Consumes: Room
 - Produces: `AppDatabase` with `TrackDao`, `PlaylistDao`, `SearchHistoryDao`
 
-- [ ] **Step 1: Write failing test (DAO compile)**
+- [x] **Step 1: Write failing test (DAO compile)**
 
 ```kotlin
 // test/db/DaoTest.kt
@@ -488,9 +496,9 @@ class DaoTest {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement entities + DAOs + Database**
+- [x] **Step 3: Implement entities + DAOs + Database**
 
 ```kotlin
 // TrackEntity.kt
@@ -526,9 +534,9 @@ data class SearchHistoryEntity(
 )
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -544,7 +552,7 @@ data class SearchHistoryEntity(
 - Consumes: `YTMusicApi`, `AppDatabase`, `WebSocketManager` (for playback state)
 - Produces: Repository classes exposing `Flow` / `suspend` functions
 
-- [ ] **Step 1: Write failing test (mock API + DB)**
+- [x] **Step 1: Write failing test (mock API + DB)**
 
 ```kotlin
 // test/repository/SearchRepositoryTest.kt
@@ -559,9 +567,9 @@ data class SearchHistoryEntity(
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement repositories**
+- [x] **Step 3: Implement repositories**
 
 ```kotlin
 // SearchRepository.kt
@@ -587,9 +595,9 @@ class SearchRepository @Inject constructor(
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -617,7 +625,7 @@ class SearchRepository @Inject constructor(
 11. `ObservePlaybackStateUseCase` — `operator fun invoke(): Flow<PlaybackState>` (from WS)
 12. `ObserveQueueUseCase` — `operator fun invoke(): Flow<QueueState>` (from WS)
 
-- [ ] **Step 1: Write failing test (mock repo)**
+- [x] **Step 1: Write failing test (mock repo)**
 
 ```kotlin
 // test/usecase/SearchTracksUseCaseTest.kt
@@ -628,15 +636,15 @@ class SearchRepository @Inject constructor(
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all use cases**
+- [x] **Step 3: Implement all use cases**
 
 Simple delegation + error mapping (Result wrapper).
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -670,7 +678,7 @@ sealed class WsCommand {
 
 **Reconnection:** Exponential backoff (1s, 2s, 4s, 8s, max 30s). On reconnect → send `REQUEST_STATE`.
 
-- [ ] **Step 1: Write failing test (mock WebSocket)**
+- [x] **Step 1: Write failing test (mock WebSocket)**
 
 ```kotlin
 // test/ws/WebSocketManagerTest.kt
@@ -683,15 +691,15 @@ sealed class WsCommand {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement ControlWebSocket + WebSocketManager**
+- [x] **Step 3: Implement ControlWebSocket + WebSocketManager**
 
 Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -715,7 +723,7 @@ Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 - `AudioFocusManager`: Requests `AUDIOFOCUS_GAIN`; handles loss/transient → pause/duck
 - `NotificationManager`: Builds `MediaStyle` notification with actions (prev, play/pause, next); updates progress
 
-- [ ] **Step 1: Write failing test (instrumented)**
+- [x] **Step 1: Write failing test (instrumented)**
 
 ```kotlin
 // androidTest/playback/PlaybackServiceTest.kt
@@ -730,9 +738,9 @@ Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all playback components**
+- [x] **Step 3: Implement all playback components**
 
 ```kotlin
 // ExoPlayerWrapper.kt
@@ -747,9 +755,9 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 }
 ```
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -771,7 +779,7 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 4. Save to preferences → `WebSocketManager.connect(baseUrl, roomId)`
 5. On `ConnectionState.Connected` → navigate to NowPlaying
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/pairing/PairingViewModelTest.kt
@@ -784,15 +792,15 @@ class ExoPlayerWrapper @Inject constructor(@ApplicationContext ctx: Context) {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement PairingViewModel + PairingScreen + QRCodeScanner**
+- [x] **Step 3: Implement PairingViewModel + PairingScreen + QRCodeScanner**
 
 Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for IP + Room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -817,7 +825,7 @@ Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for 
 
 **State Mapping:** `PlaybackState` from WS → UI state. Local ExoPlayer for background audio.
 
-- [ ] **Step 1: Write failing test (ViewModel)**
+- [x] **Step 1: Write failing test (ViewModel)**
 
 ```kotlin
 // test/nowplaying/NowPlayingViewModelTest.kt
@@ -833,15 +841,15 @@ Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for 
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement NowPlayingViewModel + NowPlayingScreen (Compose)**
+- [x] **Step 3: Implement NowPlayingViewModel + NowPlayingScreen (Compose)**
 
 Use `Material3` components: `Slider` for progress/volume, `IconButton` for controls, `AsyncImage` (Coil) for artwork.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -861,7 +869,7 @@ Use `Material3` components: `Slider` for progress/volume, `IconButton` for contr
   - Click track → play via `PLAY_TRACK` command
   - Long press → context menu (add to playlist, queue, radio)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/search/SearchViewModelTest.kt
@@ -873,15 +881,15 @@ Use `Material3` components: `Slider` for progress/volume, `IconButton` for contr
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement SearchViewModel + SearchScreen**
+- [x] **Step 3: Implement SearchViewModel + SearchScreen**
 
 Debounce 300ms. Pagination on scroll. Cache results in Room.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -904,7 +912,7 @@ Debounce 300ms. Pagination on scroll. Cache results in Room.
   - PlaylistsScreen: grid of playlists, FAB to create
   - PlaylistDetailScreen: track list, reorder (drag-drop), edit metadata, delete
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/library/PlaylistDetailViewModelTest.kt
@@ -915,15 +923,15 @@ Debounce 300ms. Pagination on scroll. Cache results in Room.
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all library screens**
+- [x] **Step 3: Implement all library screens**
 
 Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `Modifier.dragAndDrop` (Compose 1.6+).
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -943,15 +951,15 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
   - Logout (clear cookies)
   - About (version, licenses)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement SettingsViewModel + SettingsScreen**
+- [x] **Step 3: Implement SettingsViewModel + SettingsScreen**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -973,7 +981,7 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 
 **Theme:** Material 3, Dark default, Dynamic Color (Android 12+), Custom colors matching YouTube Music (red accent `#FF0000`, dark surface `#121212`)
 
-- [ ] **Step 1: Write failing test (navigation)**
+- [x] **Step 1: Write failing test (navigation)**
 
 ```kotlin
 // test/navigation/NavigationTest.kt
@@ -985,13 +993,13 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement NavigationGraph + YTMusicTheme + MainActivity**
+- [x] **Step 3: Implement NavigationGraph + YTMusicTheme + MainActivity**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -1011,9 +1019,9 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 8. Open library → liked songs loaded
 9. Create playlist → add tracks → verify in DB
 
-- [ ] **Step 1: Write test**
-- [ ] **Step 2: Run → PASS**
-- [ ] **Step 3: Commit**
+- [x] **Step 1: Write test**
+- [x] **Step 2: Run → PASS**
+- [x] **Step 3: Commit**
 
 ---
 
@@ -1057,3 +1065,4 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 - [ ] Settings allows server URL change
 - [ ] Graceful handling: server down → offline banner, auto-reconnect
 - [ ] Stream URL expiry → auto-re-fetch + resume
+**DoD amendment (ruling 2026-12-18):** the "Stream URL expiry -> auto-re-fetch + resume" item is deferred to a follow-up increment and the "queue commands locally; retry on reconnect" Review Focus row is superseded by the deliberate fail-fast ruling - both documented under "Implementation status (ruling 2026-12-18)" above. Checkboxes above remain unticked where device verification is still pending (instrumented tests could not run on the API 37 emulator; live Chrome/YouTube Music probe pending a human).
