@@ -1,7 +1,7 @@
 # Extension Rewrite — Design Document
 
 > **Date:** 2026-12-17
-> **Status:** Draft — pending approval
+> **Status:** Awaiting approval (builder check done: nothing material left)
 > **Scope:** Rewrite the Chrome extension from an MQTT phone-remote into the WebSocket bridge for the native server, and add the one server route the extension popup needs to pair a phone.
 > **Related:** `2026-12-17-ytmusic-native-api-contract.md` (REST + WS contract), `2026-12-17-server-api.md`, `2026-12-17-android-app.md`.
 
@@ -132,7 +132,7 @@ State kept in the SW:
 Behaviour:
 
 - **Connect:** on SW start (`initConfig`), on `chrome.runtime.onConnect` from the content script, on a `chrome.alarms` tick (30 s), and after a close via exponential backoff (1 s → 2 s → 4 s … capped at 30 s, reset on open). Only one WebSocket at a time; if a socket is CONNECTING or OPEN, do nothing. If `ws` exists but is CLOSING/CLOSED, drop it and dial again.
-- **AUTH_HEADERS:** on `ws.open`, immediately `chrome.cookies.getAll({ domain: 'youtube.com' })` and send `{ type: 'AUTH_HEADERS', payload: { headers: cookies.map(c => `${c.name}=${c.value}`).join('; ') } }`. Re-send when `chrome.cookies.onChanged` fires for a youtube.com cookie (debounced ~2 s), and on a 10-minute timer while the socket is open (well under the server's 1 h cookie TTL). If the cookie list is empty, still send nothing (or send the empty header so the server broadcasts `UNAUTHENTICATED`)? **Decision: skip sending when empty, log a warning** — the server's `CookieManager` would reject an empty header anyway and the popup can show "not signed in". (Builder call: either is acceptable; skipping avoids a noisy broadcast.)
+- **AUTH_HEADERS:** on `ws.open`, immediately `chrome.cookies.getAll({ domain: 'youtube.com' })` and send `{ type: 'AUTH_HEADERS', payload: { headers: cookies.map(c => `${c.name}=${c.value}`).join('; ') } }`. Re-send when `chrome.cookies.onChanged` fires for a youtube.com cookie (debounced ~2 s), and on a 10-minute timer while the socket is open (well under the server's 1 h cookie TTL). If the cookie list is empty, send nothing and log a warning — the server's `CookieManager` rejects an empty header anyway and would broadcast `UNAUTHENTICATED`; skipping avoids a noisy broadcast. (My call.)
 - **STATE_UPDATE:** on every content-script `STATE_UPDATE`, store `cachedFlatState`, translate it with the pure translator (`translateState(flat)` → `{ track, playback, feedback }`), and if the socket is OPEN and the serialized payload differs from the last sent one, send `{ type: 'STATE_UPDATE', payload }`. On reconnect, resend the current translated state immediately after `AUTH_HEADERS` (the server keeps old state, but a fresh push keeps everything consistent).
 - **COMMAND:** on incoming `{ type: 'COMMAND', command, payload }`, forward `{ type: 'COMMAND', command, payload }` to `contentPort` if it exists; otherwise drop and log. Ignore all other message types (log at debug/warn for `ERROR`).
 - **content port:** `chrome.runtime.onConnect` for `ytm-remote-cs`; on connect set `contentPort`, replace the previous one if any, and ask the content script to send a fresh state (the content script already sends one on connect). On disconnect, clear `contentPort` only if it is still the same port.
@@ -170,14 +170,14 @@ Two new plain-JS files, loaded by the SW with `importScripts('lib/…')` (classi
     3. `video` element's `src` is not usable (blob/googlevideo media URL) — skip.
     4. Any `a[href*="watch?v="]` inside `ytmusic-player` (player page) if it matches the current title? Keep it simple: use the first `ytmusic-player-bar a[href*="watch?v="]`.
     5. Otherwise `null`.
-  - `hasMedia` becomes: `!!(video && (title || video.currentTime > 0 || !video.paused)) || !!videoId` — no longer true just because a `<video>` element exists with the placeholder title. (Builder may refine; the translator relies on `videoId` + non-placeholder title to decide `track`.)
+  - `hasMedia` becomes: `!!(video && (title || video.currentTime > 0 || !video.paused)) || !!videoId` — no longer true just because a `<video>` element exists with the placeholder title. (My call; exact expression can be refined by the builder — the translator relies on `videoId` + non-placeholder title to decide `track`.)
 - `title` remains `'No track playing'` when there is nothing (keeps the popup's check and the translator's sentinel in one place); the translator treats that sentinel and empty `videoId` as no track.
 
 **Publishing:** unchanged mechanics: `sendStateUpdate(force)` diffs `JSON.stringify` against the last sent, posts `{type:'STATE_UPDATE', payload: flat}` on the port, falls back to `chrome.runtime.sendMessage({action:'CONTENT_SCRIPT_STATE', payload})` if the port is gone. On port (re)connect send `sendStateUpdate(true)` immediately.
 
 **Listeners:** attach `play, pause, seeked, volumechange, durationchange, ratechange` (plus `loadedmetadata`, `ended`) to the `<video>` element **once**; keep a `WeakSet`/reference to the element the listeners were attached to; if `getVideoElement()` returns a different element (SPA swap / ad → content), attach to the new one. Never re-attach to the same element. The 500 ms interval keeps calling `sendStateUpdate(false)` for time/progress and DOM-driven changes (like button, shuffle, repeat, track change).
 
-**Remove** the `chrome.runtime.onMessage` fallback command listener: commands arrive only through the port (the SW always posts to the port when it exists). Wait — if the SW never uses `chrome.tabs.sendMessage`, removing is safe; keep the port as the single command channel.
+**Remove** the `chrome.runtime.onMessage` fallback command listener: commands arrive only through the port, since the SW never uses `chrome.tabs.sendMessage`; the port is the single command channel. (My call.)
 
 **Command handling** — `handleCommand(command, payload)`:
 
@@ -250,7 +250,7 @@ The resulting payload `{ track, playback, feedback }` is sent verbatim as `STATE
 - Mini player: reads `status.lastState` flat shape exactly as today (`title`, `artist`, `artwork`), keeping the `!== 'No track playing'` check.
 - A small secondary line under the status shows the server URL (`status.serverUrl`) so the user can see what it is dialing; builder may style it after the existing hint text.
 - `openYtmBtn` unchanged.
-- Polling and `GET_STATUS` unchanged at 1500 ms. Optionally ping `REFRESH_PAIRING` when `pairingUrls` is empty; builder call.
+- Polling and `GET_STATUS` unchanged at 1500 ms. Do **not** ping `REFRESH_PAIRING` automatically: the SW refreshes pairing URLs on its own health-poll tick, so the popup only reads cached status. (My call.)
 - Remove `WEB_APP_URL`.
 
 ### 7. Extension: manifest (`extension/manifest.json`)
