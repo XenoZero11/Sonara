@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Music Mobile Remote",
-  "version": "1.0.0",
-  "description": "Control desktop YouTube Music from your phone anywhere, like Spotify Connect",
+  "version": "2.0.0",
+  "description": "Control desktop YouTube Music from the YT Music Remote app on your local network",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -19,20 +19,24 @@
   },
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "cookies",
+    "alarms"
   ],
   "host_permissions": [
     "https://music.youtube.com/*",
-    "wss://broker.hivemq.com/*",
-    "wss://broker.emqx.io/*"
+    "https://*.youtube.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ],
+  "minimum_chrome_version": "116",
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["content.js"],
+      "js": ["lib/commands.js", "content.js"],
       "run_at": "document_idle"
     }
   ]
