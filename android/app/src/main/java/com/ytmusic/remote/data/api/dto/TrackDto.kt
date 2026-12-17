@@ -28,6 +28,12 @@ data class TrackDto(
     val likeStatus: String? = null,
     val feedbackTokens: FeedbackTokensDto? = null,
     val setVideoId: String? = null,
+    /**
+     * Milliseconds, as the extension's STATE snapshot and the spec's STATE
+     * example send it. The server's normalized search/playlist rows omit it
+     * (they send `duration` / `durationSeconds`), so all three are read.
+     */
+    val durationMs: Long? = null,
 )
 
 @JsonClass(generateAdapter = true)

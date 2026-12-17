@@ -670,7 +670,7 @@ sealed class WsCommand {
 
 **Reconnection:** Exponential backoff (1s, 2s, 4s, 8s, max 30s). On reconnect → send `REQUEST_STATE`.
 
-- [ ] **Step 1: Write failing test (mock WebSocket)**
+- [x] **Step 1: Write failing test (mock WebSocket)**
 
 ```kotlin
 // test/ws/WebSocketManagerTest.kt
@@ -683,15 +683,15 @@ sealed class WsCommand {
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement ControlWebSocket + WebSocketManager**
+- [x] **Step 3: Implement ControlWebSocket + WebSocketManager**
 
 Use `OkHttpClient.newWebSocket()`. Parse JSON with Moshi. Handle lifecycle.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

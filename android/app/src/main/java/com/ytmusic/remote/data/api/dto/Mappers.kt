@@ -31,7 +31,7 @@ fun TrackDto.toTrack(isLiked: Boolean = LikeStatus.fromWire(likeStatus) == LikeS
         // Collaborations send several artists; the list row shows one string.
         artist = artists?.joinToString(", ") { it.name }.orEmpty(),
         album = album?.name,
-        durationMs = durationMs(),
+        durationMs = durationMillis(),
         thumbnailUrl = largestThumbnail(thumbnails),
         isLiked = isLiked,
         setVideoId = setVideoId,
@@ -55,11 +55,13 @@ internal fun largestThumbnail(thumbnails: List<ThumbnailDto>?): String? =
         ?: thumbnails?.firstOrNull()?.url
 
 /**
- * Payloads carry `durationSeconds` for search results but only `duration`
- * (`"3:32"`) for playlist rows, so both are read; an absent duration is 0 and
+ * Payloads disagree on how they spell a length: the extension's STATE snapshot
+ * sends `durationMs`, search results send `durationSeconds`, and playlist rows
+ * send `duration` (`"3:32"`). All three are read; an absent duration is 0 and
  * the UI renders `0:00` rather than pretending a length it does not know.
  */
-private fun TrackDto.durationMs(): Long = when {
+private fun TrackDto.durationMillis(): Long = when {
+    durationMs != null -> durationMs
     durationSeconds != null -> durationSeconds.toLong() * 1_000L
     duration != null -> parseClock(duration)
     else -> 0L
