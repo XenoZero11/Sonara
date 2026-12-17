@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Emit only the runtime: `rootDir` is `src`, so `npm start` can run
+    // `node dist/index.js`. The base config keeps `rootDir: "."` because
+    // `tsc --noEmit` also type-checks the tests.
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

@@ -18,7 +18,7 @@ export interface ShutdownDeps {
   pythonBridge: ClosablePythonBridge;
   /** Called once with 0 when everything closed; defaults to `process.exit`. */
   exit?: (code: number) => void;
-  /** Hard cap on the websocket close so a stuck socket cannot hang the process. */
+  /** Hard cap on each close step so a stuck socket cannot hang the process. */
   timeoutMs?: number;
 }
 
@@ -38,44 +38,60 @@ export function createShutdownHandler(deps: ShutdownDeps): (signal: ShutdownSign
   const timeoutMs = deps.timeoutMs ?? 5_000;
   let inFlight: Promise<void> | null = null;
 
-  const closeWebsockets = async (): Promise<void> => {
+  /** Races a close step against the cap so one stuck socket cannot block exit. */
+  const capped = async (step: Promise<unknown>, label: string): Promise<void> => {
     let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<void>((resolve) => {
+    const timeout = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => {
-        logger.warn('websocket close timed out', { timeoutMs });
-        resolve();
+        logger.warn(`${label} timed out`, { timeoutMs });
+        resolve('timeout');
       }, timeoutMs);
       // Never let the cap itself hold the event loop open.
       timer.unref?.();
     });
     try {
-      await Promise.race([deps.controlServer.close(), timeout]);
-    } catch (err) {
-      logger.error('websocket close failed', { error: errorMessage(err) });
+      await Promise.race([step, timeout]);
     } finally {
       if (timer) clearTimeout(timer);
     }
   };
 
-  const stopListening = (): Promise<void> =>
-    new Promise((resolve) => {
-      deps.httpServer.close(() => resolve());
-    });
+  const closeWebsockets = async (): Promise<void> => {
+    try {
+      await capped(deps.controlServer.close(), 'websocket close');
+    } catch (err) {
+      logger.error('websocket close failed', { error: errorMessage(err) });
+    }
+  };
 
   const run = async (signal: ShutdownSignal): Promise<void> => {
     logger.info('shutting down', { signal });
 
-    // 1. Stop accepting new connections (in-flight requests may finish).
+    // 1. Stop accepting new connections. `close()` stops the listener right
+    //    away, but its callback only fires once every connection is gone and
+    //    live websockets would hold it open forever, so the callback is only
+    //    awaited after step 2 drops those sockets.
+    const listenerClosed = new Promise<void>((resolve, reject) => {
+      deps.httpServer.close((err) => (err ? reject(err) : resolve()));
+    });
+    // Attach a handler now: a rejection while step 2 runs must not surface as
+    // an unhandled rejection and take the process down.
+    listenerClosed.catch(() => undefined);
+
+    // 2. Drop every WebSocket client; that also releases their TCP connections.
+    await closeWebsockets();
+
+    // 3. Keep-alive HTTP connections from browsers would still keep the
+    //    listener pending, and they carry no state worth draining.
+    deps.httpServer.closeIdleConnections?.();
+
     try {
-      await stopListening();
+      await capped(listenerClosed, 'http close');
     } catch (err) {
       logger.error('http close failed', { error: errorMessage(err) });
     }
 
-    // 2. Drop every WebSocket client.
-    await closeWebsockets();
-
-    // 3. Kill the ytmusicapi interpreter.
+    // 4. Kill the ytmusicapi interpreter.
     try {
       deps.pythonBridge.close();
     } catch (err) {

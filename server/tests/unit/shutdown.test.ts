@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'net';
+import net from 'net';
 import { createServer, type Server } from 'http';
 import { createShutdownHandler } from '../../src/shutdown';
 import { silentLogger } from '../integration/helpers';
@@ -136,5 +137,51 @@ describe('graceful shutdown', () => {
 
     expect(bridge.close).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  test('an open upgraded socket cannot block shutdown', async () => {
+    const server = await listeningServer();
+    // Resolve once the request is actually upgraded: a socket still parsing
+    // HTTP is closed by `server.close()` anyway, only an upgraded one hangs it.
+    let onUpgrade: () => void = () => undefined;
+    const upgraded = new Promise<void>((resolve) => {
+      onUpgrade = resolve;
+    });
+    server.on('upgrade', () => onUpgrade());
+    const port = portOf(server);
+    // An upgraded websocket stays tracked by the http server's connection
+    // count, so `server.close(cb)` never fires while it is open; shutdown
+    // has to drop the websockets first and cap the wait instead of hanging.
+    const socket = net.connect(port, '127.0.0.1');
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect', () => {
+        socket.write(
+          'GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+            'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
+        );
+        resolve();
+      });
+      socket.once('error', reject);
+    });
+    await upgraded;
+
+    const control = fakeControl();
+    const bridge = fakeBridge();
+    const exit = jest.fn();
+    const shutdown = createShutdownHandler({
+      logger: silentLogger,
+      httpServer: server,
+      controlServer: control,
+      pythonBridge: bridge,
+      exit,
+      timeoutMs: 50,
+    });
+
+    await shutdown('SIGTERM');
+
+    expect(control.close).toHaveBeenCalledTimes(1);
+    expect(bridge.close).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
+    socket.destroy();
   });
 });

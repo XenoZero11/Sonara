@@ -621,7 +621,7 @@ test('GET /health returns ok with metrics', async () => {
 - Consumes: All above modules
 - Produces: Running HTTP+WS server on `config.port`
 
-- [ ] **Step 1: Wire all components in index.ts**
+- [x] **Step 1: Wire all components in index.ts**
 
 ```typescript
 // src/index.ts
@@ -646,12 +646,12 @@ const stateBroadcaster = new StateBroadcaster(controlServer.getRooms());
 httpServer.listen(config.port, () => logger.info('Server started', { port: config.port }));
 ```
 
-- [ ] **Step 2: Manual test — start server, verify health, WS connect**
+- [x] **Step 2: Manual test — start server, verify health, WS connect**
 
 Run: `npm run dev`
 Test: `curl http://localhost:8765/health`, `wscat -c ws://localhost:8765/ws/control?role=mobile&roomId=ytm_test`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ---
 
