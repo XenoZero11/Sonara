@@ -72,13 +72,20 @@ export class ControlServer {
   private readonly logger: Logger;
   private readonly config: Config;
   private readonly stateStore: StateStore;
-  private readonly mobileHandler?: MessageHandler;
-  private readonly extensionHandler?: MessageHandler;
+  private mobileHandler?: MessageHandler;
+  private extensionHandler?: MessageHandler;
+  /** Set after construction: a handler needs this server's own room map. */
+  setMobileHandler(handler: MessageHandler | undefined): void {
+    this.mobileHandler = handler;
+  }
+
+  setExtensionHandler(handler: MessageHandler | undefined): void {
+    this.extensionHandler = handler;
+  }
   private readonly wss: WebSocketServer;
   private readonly pingState = new Map<WebSocket, PingState>();
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private httpServer: HttpServer | null = null;
-
   constructor(options: ControlServerOptions) {
     this.config = options.config;
     this.logger = withComponent(options.logger, 'ws-control');

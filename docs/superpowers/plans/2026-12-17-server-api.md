@@ -516,7 +516,7 @@ Validate payload, forward to extension WebSocket in same room.
 - Consumes: `ControlServer`, `CookieManager`, `StateBroadcaster`
 - Produces: Handlers for `AUTH_HEADERS`, `STATE_UPDATE` (from content script via extension), `PHONE_CONNECTED`, `PHONE_DISCONNECTED`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('extension AUTH_HEADERS updates cookie manager', async () => {
@@ -533,15 +533,15 @@ test('extension STATE_UPDATE broadcasts to mobiles', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement extension-handler.ts**
+- [x] **Step 3: Implement extension-handler.ts**
 
 Store cookies on `AUTH_HEADERS`. On `STATE_UPDATE` → call `StateBroadcaster.broadcast(roomId, state)`.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
