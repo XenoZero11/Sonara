@@ -47,10 +47,12 @@ export function createApp(options: CreateAppOptions): Express {
   const { createSearchRouter } = require('./routes/search') as typeof import('./routes/search');
   const { createLibraryRouter } = require('./routes/library') as typeof import('./routes/library');
   const { createPlaybackRouter } = require('./routes/playback') as typeof import('./routes/playback');
+  const { createPlaylistsRouter } = require('./routes/playlists') as typeof import('./routes/playlists');
 
   app.use('/api', createSearchRouter(deps));
   app.use('/api/library', createLibraryRouter(deps));
   app.use('/api/playback', createPlaybackRouter(deps));
+  app.use('/api', createPlaylistsRouter(deps));
 
   app.use(notFoundHandler);
   app.use(errorHandler(deps.logger));

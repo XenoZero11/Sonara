@@ -410,7 +410,7 @@ router.get('/playback/watch-playlist', async (req, res, next) => { ... });
 - Consumes: `PythonBridge`, `CookieManager`
 - Produces: `POST /api/playlists`, `POST /api/playlists/:id/tracks`, `DELETE /api/playlists/:id/tracks`, `PATCH /api/playlists/:id/reorder`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('POST /api/playlists creates playlist', async () => {
@@ -420,15 +420,15 @@ test('POST /api/playlists creates playlist', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement playlists.ts**
+- [x] **Step 3: Implement playlists.ts**
 
 All mutating endpoints require valid cookies → 401 if missing.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
