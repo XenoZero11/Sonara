@@ -20,13 +20,19 @@ export interface TestHarness {
   bridge: jest.Mocked<PythonBridge>;
 }
 
+export interface TestHarnessOptions {
+  cookies?: string | null;
+  /** Reported by `/health`; defaults to all zeros (no WS server in these tests). */
+  counts?: { rooms: number; mobiles: number; extensions: number };
+}
+
 /**
  * Builds the real Express app with a jest-mocked PythonBridge.
  *
  * Routes, auth checks, validation and the error handler are all real; only the
  * python child process is faked so no test depends on YouTube or cookies.
  */
-export function makeHarness(options: { cookies?: string | null } = {}): TestHarness {
+export function makeHarness(options: TestHarnessOptions = {}): TestHarness {
   const cookieManager = new CookieManager(60_000);
   const cookies = options.cookies === undefined ? VALID_COOKIES : options.cookies;
   if (cookies) cookieManager.setCookies(cookies);
@@ -54,6 +60,7 @@ export function makeHarness(options: { cookies?: string | null } = {}): TestHarn
     stateStore,
     logger: silentLogger,
     config: { ...loadConfig(), port: 0 },
+    roomCounts: () => options.counts ?? { rooms: 0, mobiles: 0, extensions: 0 },
   });
 
   return { app, cookieManager, stateStore, bridge };

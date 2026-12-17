@@ -591,7 +591,7 @@ Iterate mobiles in room, send JSON. Handle closed sockets gracefully.
 - Produces: `GET /health` → `{ status: 'ok', uptimeMs, pythonBridge: 'connected'|'disconnected', rooms: number, mobiles: number, extensions: number }`
 - Graceful: SIGTERM → stop accepting connections → close all WS → kill Python → exit(0)
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('GET /health returns ok with metrics', async () => {
@@ -602,13 +602,13 @@ test('GET /health returns ok with metrics', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement health.ts + update index.ts**
+- [x] **Step 3: Implement health.ts + update index.ts**
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

@@ -6,6 +6,13 @@ import { AppError, toAppError } from './utils/errors';
 import { createLogger, type Logger } from './utils/logger';
 import { StateStore } from './ws/state-store';
 
+/** Live WebSocket population; `ControlServer.counts()` satisfies this. */
+export interface RoomCounts {
+  rooms: number;
+  mobiles: number;
+  extensions: number;
+}
+
 /** Dependencies every route module receives; keeps route files free of singletons. */
 export interface AppDeps {
   cookieManager: CookieManager;
@@ -13,6 +20,11 @@ export interface AppDeps {
   stateStore: StateStore;
   logger: Logger;
   config: Config;
+  /**
+   * WebSocket population for `/health`. index.ts passes the control server's
+   * `counts()`; without a WS server every counter stays 0.
+   */
+  roomCounts: () => RoomCounts;
 }
 
 export interface CreateAppOptions {
@@ -22,6 +34,10 @@ export interface CreateAppOptions {
   stateStore?: StateStore;
   logger?: Logger;
   config?: Config;
+  /** Defaults to all-zero counts; index.ts forwards `controlServer.counts`. */
+  roomCounts?: () => RoomCounts;
+  /** Process start for `/health` uptime; defaults to when the app is created. */
+  startedAt?: number;
 }
 
 /**
@@ -39,6 +55,7 @@ export function createApp(options: CreateAppOptions): Express {
     stateStore: options.stateStore ?? new StateStore(),
     logger: options.logger ?? createLogger(),
     config: options.config ?? loadConfig(),
+    roomCounts: options.roomCounts ?? (() => ({ rooms: 0, mobiles: 0, extensions: 0 })),
   };
 
   app.use(express.json({ limit: '1mb' }));
@@ -48,6 +65,12 @@ export function createApp(options: CreateAppOptions): Express {
   const { createLibraryRouter } = require('./routes/library') as typeof import('./routes/library');
   const { createPlaybackRouter } = require('./routes/playback') as typeof import('./routes/playback');
   const { createPlaylistsRouter } = require('./routes/playlists') as typeof import('./routes/playlists');
+  const { createHealthRouter } = require('./routes/health') as typeof import('./routes/health');
+
+  const healthOptions = { startedAt: options.startedAt };
+  // Spec pins `/health`; the Android client polls `/api/health`.
+  app.use('/health', createHealthRouter(deps, healthOptions));
+  app.use('/api/health', createHealthRouter(deps, healthOptions));
 
   app.use('/api', createSearchRouter(deps));
   app.use('/api/library', createLibraryRouter(deps));
