@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.media3.exoplayer.ExoPlayer
 import com.ytmusic.remote.playback.AndroidAudioFocusHandle
 import com.ytmusic.remote.playback.AudioFocusHandle
+import com.ytmusic.remote.playback.AndroidPlaybackServiceLauncher
 import com.ytmusic.remote.playback.ExoPlayerEngine
 import com.ytmusic.remote.playback.ExoPlayerWrapper
 import com.ytmusic.remote.playback.Media3SessionBridge
 import com.ytmusic.remote.playback.MediaSessionBridge
 import com.ytmusic.remote.playback.PlaybackEngine
+import com.ytmusic.remote.playback.PlaybackServiceLauncher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -55,4 +57,9 @@ object PlaybackModule {
         @ApplicationContext context: Context,
         player: ExoPlayer,
     ): MediaSessionBridge = Media3SessionBridge(context, player)
+
+    @Provides
+    @Singleton
+    fun providePlaybackServiceLauncher(impl: AndroidPlaybackServiceLauncher): PlaybackServiceLauncher =
+        impl
 }

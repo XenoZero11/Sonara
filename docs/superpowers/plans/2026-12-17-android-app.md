@@ -817,7 +817,7 @@ Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for 
 
 **State Mapping:** `PlaybackState` from WS → UI state. Local ExoPlayer for background audio.
 
-- [ ] **Step 1: Write failing test (ViewModel)**
+- [x] **Step 1: Write failing test (ViewModel)**
 
 ```kotlin
 // test/nowplaying/NowPlayingViewModelTest.kt
@@ -833,15 +833,15 @@ Use `CameraX` + `ML Kit Barcode Scanning` for QR. Fallback: manual EditText for 
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement NowPlayingViewModel + NowPlayingScreen (Compose)**
+- [x] **Step 3: Implement NowPlayingViewModel + NowPlayingScreen (Compose)**
 
 Use `Material3` components: `Slider` for progress/volume, `IconButton` for controls, `AsyncImage` (Coil) for artwork.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

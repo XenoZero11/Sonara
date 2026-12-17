@@ -84,6 +84,7 @@ class PlaybackService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
+            ACTION_START -> Unit
         }
         return START_STICKY
     }
@@ -149,6 +150,9 @@ class PlaybackService : Service() {
         const val ACTION_NEXT = "com.ytmusic.remote.action.NEXT"
         const val ACTION_PREVIOUS = "com.ytmusic.remote.action.PREVIOUS"
         const val ACTION_STOP = "com.ytmusic.remote.action.STOP"
+
+        /** Foreground only: used by NowPlaying when a command is sent from the UI. */
+        const val ACTION_START = "com.ytmusic.remote.action.START"
 
         /** Shared by the notification builder and the instrumented smoke test. */
         const val NOTIFICATION_ID = 1001
