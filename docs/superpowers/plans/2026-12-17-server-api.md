@@ -555,7 +555,7 @@ Store cookies on `AUTH_HEADERS`. On `STATE_UPDATE` → call `StateBroadcaster.br
 - Consumes: `ControlServer` room map
 - Produces: `broadcast(roomId, state)`, `broadcastPlaybackUpdate(roomId, partial)`, `broadcastQueueUpdate(roomId, queue)`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('broadcast sends STATE to all mobiles in room', () => {
@@ -569,15 +569,15 @@ test('broadcast sends STATE to all mobiles in room', () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement state-broadcaster.ts**
+- [x] **Step 3: Implement state-broadcaster.ts**
 
 Iterate mobiles in room, send JSON. Handle closed sockets gracefully.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
