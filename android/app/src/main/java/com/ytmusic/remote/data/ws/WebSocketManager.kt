@@ -120,13 +120,35 @@ class WebSocketManager @Inject constructor(
      * the server owns its `/^ytm_[a-z0-9]{6}$/` policy and closes the socket
      * with 1008 when it disagrees, which is a more useful failure than a
      * client-side regex silently refusing to connect.
+     *
+     * Idempotent: if a socket is already Connecting or Connected AND the
+     * normalized base URL + roomId match the active pair, return without
+     * closing/reopening.
      */
     @Synchronized
     fun connect(baseUrl: String? = null, roomId: String? = null) {
         val base = (baseUrl ?: prefs.serverUrl)?.trim()?.takeIf { it.isNotEmpty() }
         val room = (roomId ?: prefs.roomId)?.trim()?.takeIf { it.isNotEmpty() }
-        val request = if (base != null && room != null) buildRequest(base, room) else null
-        if (base == null || room == null || request == null) {
+        val normalized = if (base != null) normalizeBaseUrl(base) else null
+
+        // Idempotent guard: if already connected/connecting with the same
+        // normalized base+room, do nothing.
+        if (normalized != null && room != null) {
+            if (_connectionState.value is ConnectionState.Connected
+                || _connectionState.value is ConnectionState.Connecting
+            ) {
+                if (activeBaseUrl == normalized.toString() && activeRoomId == room) {
+                    return
+                }
+            }
+        }
+
+        val request = if (base != null && room != null && normalized != null) {
+            buildRequest(base, room)
+        } else {
+            null
+        }
+        if (request == null) {
             cancelReconnect()
             val previous = currentSocket
             currentSocket = null
@@ -143,8 +165,8 @@ class WebSocketManager @Inject constructor(
         currentSocket = null
         previous?.close(CLOSE_NORMAL, "Reconnecting")
 
-        activeBaseUrl = base
-        activeRoomId = room
+        activeBaseUrl = normalized.toString()
+        activeRoomId = room!!
         consecutiveFailures = 0
         _connectionState.value = ConnectionState.Connecting
         openSocket(request)
@@ -199,9 +221,13 @@ class WebSocketManager @Inject constructor(
     }
 
     private fun scheduleReconnect(attempt: Int) {
+        val base = activeBaseUrl
+        val room = activeRoomId
+        if (base == null || room == null) {
+            _connectionState.value = ConnectionState.Disconnected
+            return
+        }
         _connectionState.value = ConnectionState.Reconnecting(attempt)
-        val base = activeBaseUrl ?: return
-        val room = activeRoomId ?: return
         reconnectJob?.cancel()
         val waitMs = backoffDelayMs(attempt)
         reconnectJob = scope.launch {
@@ -214,7 +240,14 @@ class WebSocketManager @Inject constructor(
     private fun reconnectNow(baseUrl: String, roomId: String, attempt: Int) {
         // An explicit disconnect() or connect() while we were waiting wins.
         if (_connectionState.value !is ConnectionState.Reconnecting) return
-        val request = buildRequest(baseUrl, roomId) ?: return
+        val request = buildRequest(baseUrl, roomId)
+        if (request == null) {
+            currentSocket = null
+            activeBaseUrl = null
+            activeRoomId = null
+            _connectionState.value = ConnectionState.Disconnected
+            return
+        }
         _connectionState.value = ConnectionState.Reconnecting(attempt)
         openSocket(request)
     }

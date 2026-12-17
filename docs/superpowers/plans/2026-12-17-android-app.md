@@ -51,6 +51,14 @@
 
 ---
 
+## Implementation status (ruling 2026-12-18)
+
+Orchestrator rulings recorded during the overnight build (final whole-branch review):
+
+- **Stream URL expiry / HTTP 403 auto-refetch + resume** (Review Focus above and the DoD item at the bottom): **deferred to a follow-up increment**. Rationale: the local ExoPlayer is a mirror of the desktop player and stream URLs are re-resolved on every track change via `/api/playback/stream`; expiry realistically only bites after a long pause or very long track, and the error path could not be verified on a device/emulator this session (API 37 emulator system services broken). Follow-up: `Player.Listener.onPlayerError` matching `PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS` (403) -> re-fetch once per `videoId` -> `play(source)` + seek to last position. Workaround today: re-tap the track on desktop/phone (sends `play_track` -> new stream URL).
+- **Offline command queueing / retry on reconnect** (Review Focus "Server unreachable" above): **plan defect resolved by ruling - fail fast is deliberate.** `SendPlaybackCommandUseCase` refuses to queue commands while the socket is down and surfaces "Not connected", because replaying a stale `SEEK`/`VOLUME`/`TOGGLE_PLAY` seconds later is worse than dropping it. Socket state/queue is memory-only (no Room queue cache) until the server exposes queue reporting (deferred backlog, see Non-goals). The Offline banner is shown on all screens (Now Playing, Search, Library, Playlist detail, Settings).
+- **zxing-android-embedded 4.3.0** is authoritative for QR scanning (plan prose mentions CameraX + ML Kit; the catalog pin and implementation use zxing `ScanContract`).
+
 ## File Structure
 
 ```
@@ -1057,3 +1065,4 @@ Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `M
 - [ ] Settings allows server URL change
 - [ ] Graceful handling: server down → offline banner, auto-reconnect
 - [ ] Stream URL expiry → auto-re-fetch + resume
+**DoD amendment (ruling 2026-12-18):** the "Stream URL expiry -> auto-re-fetch + resume" item is deferred to a follow-up increment and the "queue commands locally; retry on reconnect" Review Focus row is superseded by the deliberate fail-fast ruling - both documented under "Implementation status (ruling 2026-12-18)" above. Checkboxes above remain unticked where device verification is still pending (instrumented tests could not run on the API 37 emulator; live Chrome/YouTube Music probe pending a human).

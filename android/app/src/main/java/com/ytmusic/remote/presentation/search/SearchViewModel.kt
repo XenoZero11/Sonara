@@ -2,9 +2,11 @@ package com.ytmusic.remote.presentation.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.data.model.PlaybackCommand
 import com.ytmusic.remote.data.model.Playlist
 import com.ytmusic.remote.data.model.Track
+import com.ytmusic.remote.domain.ConnectionMonitor
 import com.ytmusic.remote.domain.usecase.AddSearchHistoryUseCase
 import com.ytmusic.remote.domain.usecase.AddTracksToPlaylistUseCase
 import com.ytmusic.remote.domain.usecase.GetPlaylistsUseCase
@@ -40,6 +42,8 @@ data class SearchUiState(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
+    /** True while the control socket is not connected; drives the Offline banner. */
+    val isOffline: Boolean = false,
     val error: String? = null,
     /** Non-null while the long-press context sheet is open for this track. */
     val menuTrack: Track? = null,
@@ -58,6 +62,10 @@ data class SearchUiState(
  * because those are deliberate taps. Results paginate 20 at a time (the
  * server's default page size), and a result tap plays through the control
  * socket while starting the foreground playback service for local audio.
+ *
+ * The control socket's health is observed through [ConnectionMonitor] (same
+ * pattern as `LibraryViewModel`) so the screen can show an offline banner
+ * instead of pretending a failed search is just "no results".
  */
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -68,6 +76,7 @@ class SearchViewModel @Inject constructor(
     private val getPlaylists: GetPlaylistsUseCase,
     private val addTracksToPlaylist: AddTracksToPlaylistUseCase,
     private val serviceLauncher: PlaybackServiceLauncher,
+    connectionMonitor: ConnectionMonitor,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -80,6 +89,11 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             getSearchHistory().collect { history ->
                 _uiState.update { it.copy(history = history) }
+            }
+        }
+        viewModelScope.launch {
+            connectionMonitor.connectionState.collect { state ->
+                _uiState.update { it.copy(isOffline = state !is ConnectionState.Connected) }
             }
         }
     }

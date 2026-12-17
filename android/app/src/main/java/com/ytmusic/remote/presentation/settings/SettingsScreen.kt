@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ytmusic.remote.data.model.ConnectionState
-import com.ytmusic.remote.presentation.library.OfflineBanner
+import com.ytmusic.remote.presentation.common.OfflineBanner
 
 /**
  * Settings: connection status and server-URL override, room id (read-only),

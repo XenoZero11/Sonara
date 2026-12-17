@@ -6,6 +6,7 @@ import com.ytmusic.remote.data.api.dto.PlaylistsResponse
 import com.ytmusic.remote.data.api.dto.SearchResponse
 import com.ytmusic.remote.data.api.dto.TrackDto
 import com.ytmusic.remote.data.db.entities.SearchHistoryEntity
+import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.data.model.PlaybackCommand
 import com.ytmusic.remote.data.repository.LibraryRepository
 import com.ytmusic.remote.data.repository.PlaylistRepository
@@ -16,6 +17,7 @@ import com.ytmusic.remote.domain.usecase.GetPlaylistsUseCase
 import com.ytmusic.remote.domain.usecase.GetSearchHistoryUseCase
 import com.ytmusic.remote.domain.usecase.SearchTracksUseCase
 import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
+import com.ytmusic.remote.fake.FakeConnectionMonitor
 import com.ytmusic.remote.fake.FakePlaybackTransport
 import com.ytmusic.remote.fake.FakePlaylistDao
 import com.ytmusic.remote.fake.FakeSearchHistoryDao
@@ -44,6 +46,7 @@ class SearchViewModelTest {
     private val historyDao = FakeSearchHistoryDao()
     private val transport = FakePlaybackTransport()
     private val launcher = FakePlaybackServiceLauncher()
+    private val connectionMonitor = FakeConnectionMonitor()
 
     private val searchRepository = SearchRepository(api, trackDao, historyDao)
     private val libraryRepository = LibraryRepository(api, trackDao, playlistDao)
@@ -73,6 +76,7 @@ class SearchViewModelTest {
             getPlaylists = GetPlaylistsUseCase(libraryRepository),
             addTracksToPlaylist = AddTracksToPlaylistUseCase(playlistRepository),
             serviceLauncher = launcher,
+            connectionMonitor = connectionMonitor,
         )
     }
 
@@ -80,6 +84,17 @@ class SearchViewModelTest {
         mainRule.dispatcher.scheduler.advanceTimeBy(300)
         mainRule.dispatcher.scheduler.runCurrent()
         mainRule.dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `socket disconnect turns on the offline flag`() {
+        connectionMonitor.set(ConnectionState.Disconnected)
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.isOffline)
+
+        connectionMonitor.set(ConnectionState.Connected)
+        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(vm.uiState.value.isOffline)
     }
 
     @Test
@@ -280,6 +295,7 @@ class SearchViewModelTest {
             getPlaylists = GetPlaylistsUseCase(libraryRepository),
             addTracksToPlaylist = AddTracksToPlaylistUseCase(playlistRepository),
             serviceLauncher = launcher,
+            connectionMonitor = connectionMonitor,
         )
         mainRule.dispatcher.scheduler.advanceUntilIdle()
 

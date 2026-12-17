@@ -9,6 +9,7 @@ import com.ytmusic.remote.fake.FakePairingSocket
 import com.ytmusic.remote.fake.FakePlaylistDao
 import com.ytmusic.remote.fake.FakeSearchHistoryDao
 import com.ytmusic.remote.fake.FakeTrackDao
+import com.ytmusic.remote.presentation.nowplaying.FakePlaybackServiceLauncher
 import com.ytmusic.remote.util.MainDispatcherRule
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -35,12 +36,14 @@ class SettingsViewModelTest {
     private val playlistDao = FakePlaylistDao()
     private val historyDao = FakeSearchHistoryDao()
     private val appInfo = AppInfo("1.0.0")
+    private val serviceLauncher = FakePlaybackServiceLauncher()
 
     private fun buildVm(): SettingsViewModel {
         val vm = SettingsViewModel(
             prefs = prefs,
             socket = socket,
             clearCache = ClearCacheUseCase(trackDao, playlistDao, historyDao),
+            serviceLauncher = serviceLauncher,
             appInfo = appInfo,
         )
         mainRule.dispatcher.scheduler.advanceUntilIdle()
@@ -194,6 +197,7 @@ class SettingsViewModelTest {
         assertNull(prefs.serverUrl)
         assertNull(prefs.roomId)
         assertEquals(1, socket.disconnectCalls)
+        assertEquals(1, serviceLauncher.stops)
         assertTrue(vm.uiState.value.isLoggedOut)
         assertNull(vm.uiState.value.roomId)
         assertNull(vm.uiState.value.savedServerUrl)

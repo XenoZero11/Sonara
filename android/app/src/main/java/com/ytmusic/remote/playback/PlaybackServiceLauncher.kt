@@ -14,6 +14,7 @@ import javax.inject.Inject
  */
 interface PlaybackServiceLauncher {
     fun start()
+    fun stop()
 }
 
 class AndroidPlaybackServiceLauncher @Inject constructor(
@@ -28,5 +29,14 @@ class AndroidPlaybackServiceLauncher @Inject constructor(
         } else {
             context.startService(intent)
         }
+    }
+
+    override fun stop() {
+        val intent = Intent(context, PlaybackService::class.java)
+            .setAction(PlaybackService.ACTION_STOP)
+        // Logout runs from the foreground UI; if the app is backgrounded
+        // startService can throw, in which case there is nothing to tear down
+        // beyond the service already being stopped by the system.
+        runCatching { context.startService(intent) }
     }
 }

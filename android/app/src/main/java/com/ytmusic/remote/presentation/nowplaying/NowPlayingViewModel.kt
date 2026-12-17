@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.ytmusic.remote.data.model.LikeStatus
 import com.ytmusic.remote.data.model.PlaybackCommand
 import com.ytmusic.remote.data.model.PlaybackSnapshot
+import com.ytmusic.remote.data.model.ConnectionState
+import com.ytmusic.remote.domain.ConnectionMonitor
 import com.ytmusic.remote.data.model.QueueState
 import com.ytmusic.remote.data.model.RepeatMode
 import com.ytmusic.remote.data.model.Track
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** One immutable frame of the Now Playing screen. */
 data class NowPlayingUiState(
@@ -36,6 +39,8 @@ data class NowPlayingUiState(
     val likeStatus: LikeStatus = LikeStatus.INDIFFERENT,
     val queue: List<Track> = emptyList(),
     val currentIndex: Int = 0,
+    /** True while the control socket is not connected; drives the Offline banner. */
+    val isOffline: Boolean = false,
     val error: String? = null,
 ) {
     val hasTrack: Boolean get() = track != null
@@ -57,6 +62,10 @@ data class NowPlayingUiState(
  * without waiting for a round trip (seek, volume, pause). Starting local
  * streaming and stream-URL fetching stay in `PlaybackService`, the single owner
  * of the ExoPlayer pipeline, so only one component calls `/api/playback/stream`.
+ *
+ * The control socket's health is observed through [ConnectionMonitor] (same
+ * pattern as `LibraryViewModel`) so the screen can show an offline banner
+ * instead of silently pretending the last mirrored state is live.
  */
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
@@ -65,6 +74,7 @@ class NowPlayingViewModel @Inject constructor(
     private val sendCommand: SendPlaybackCommandUseCase,
     private val player: ExoPlayerWrapper,
     private val serviceLauncher: PlaybackServiceLauncher,
+    connectionMonitor: ConnectionMonitor,
 ) : ViewModel() {
 
     /** Non-null while the user is dragging the seek slider, until fresh state arrives. */
@@ -74,6 +84,14 @@ class NowPlayingViewModel @Inject constructor(
     private val volumeOverride = MutableStateFlow<Float?>(null)
 
     private val error = MutableStateFlow<String?>(null)
+
+    /** Socket health; `true` whenever the socket is not Connected. */
+    private val isOffline = MutableStateFlow(false)
+
+    /** Packs the two scalar state flags so the main combine stays within its typed overload. */
+    private val status = combine(error, isOffline) { errorMessage, offline ->
+        errorMessage to offline
+    }
 
     val uiState: StateFlow<NowPlayingUiState> = combine(
         observePlaybackState()
@@ -85,8 +103,8 @@ class NowPlayingViewModel @Inject constructor(
         observeQueue().onStart { emit(QueueState()) },
         scrubPosition,
         volumeOverride,
-        error,
-    ) { state, queue, scrub, volume, errorMessage ->
+        status,
+    ) { state, queue, scrub, volume, (errorMessage, offline) ->
         val track = state.track
         NowPlayingUiState(
             track = track,
@@ -100,6 +118,7 @@ class NowPlayingViewModel @Inject constructor(
             likeStatus = state.likeStatus,
             queue = queue.tracks,
             currentIndex = queue.currentIndex,
+            isOffline = offline,
             error = errorMessage,
         )
     }.stateIn(
@@ -107,6 +126,14 @@ class NowPlayingViewModel @Inject constructor(
         started = SharingStarted.Eagerly,
         initialValue = NowPlayingUiState(),
     )
+
+    init {
+        viewModelScope.launch {
+            connectionMonitor.connectionState.collect { state ->
+                isOffline.value = state !is ConnectionState.Connected
+            }
+        }
+    }
 
     fun onPlayClick() {
         val result = sendCommand(PlaybackCommand.Play)

@@ -7,6 +7,7 @@ import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.data.prefs.PreferencesManager
 import com.ytmusic.remote.domain.PairingSocket
 import com.ytmusic.remote.domain.usecase.ClearCacheUseCase
+import com.ytmusic.remote.playback.PlaybackServiceLauncher
 import com.ytmusic.remote.presentation.pairing.PairingPayloadParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -55,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val prefs: PreferencesManager,
     private val socket: PairingSocket,
     private val clearCache: ClearCacheUseCase,
+    private val serviceLauncher: PlaybackServiceLauncher,
     appInfo: AppInfo,
 ) : ViewModel() {
 
@@ -125,6 +127,7 @@ class SettingsViewModel @Inject constructor(
     fun onLogout() {
         prefs.clearSession()
         socket.disconnect()
+        serviceLauncher.stop()
         _uiState.update {
             it.copy(
                 serverUrlInput = "",

@@ -91,6 +91,14 @@ class AndroidAudioFocusHandle(
 
     override fun requestFocus(onEvent: (AudioFocusEvent) -> Unit): Boolean {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        // Abandon any previous request first so repeated requestFocus() calls
+        // (each tap/track change) do not leak the earlier listener/request.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            listener?.let { audioManager.abandonAudioFocus(it) }
+        }
         val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
             when (change) {
                 AudioManager.AUDIOFOCUS_GAIN -> onEvent(AudioFocusEvent.GAIN)

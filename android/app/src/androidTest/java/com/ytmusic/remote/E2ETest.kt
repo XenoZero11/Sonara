@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.ytmusic.remote.data.prefs.SharedPreferencesManager
 import com.ytmusic.remote.presentation.pairing.PairingPayloadParser
 import com.ytmusic.remote.presentation.pairing.PairingTarget
 import okhttp3.mockwebserver.Dispatcher
@@ -147,14 +148,13 @@ class E2ETest {
         return PairingPayloadParser.parseQr(raw)
     }
 
-    /** Seed SharedPreferences exactly as PairingViewModel onQrScanned / onConnectClick does. */
+    /** Seed pairing through the real (encrypted) PreferencesManager, as PairingViewModel does. */
     @Throws(Exception::class)
     private fun seedPairingPrefs() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val edit = ctx.getSharedPreferences("ytmusic_remote_prefs", android.content.Context.MODE_PRIVATE).edit()
-        edit.putString("server_url", "https://bleachedhuman.github.io/ytmusic-remote")
-        edit.putString("room_id", "ytm_abc123")
-        edit.apply()
+        val prefs = SharedPreferencesManager(ctx)
+        prefs.saveServerUrl("https://bleachedhuman.github.io/ytmusic-remote")
+        prefs.roomId = "ytm_abc123"
     }
 
     /**

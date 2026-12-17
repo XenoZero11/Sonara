@@ -3,35 +3,53 @@ package com.ytmusic.remote.data.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * SharedPreferences-backed implementation.
+ * SharedPreferences-backed implementation, now wrapped in EncryptedSharedPreferences
+ * so the auth cookie and server URL are stored encrypted at rest.
  *
- * Deliberately *not* DataStore: `AuthInterceptor` runs on OkHttp's IO thread and
- * must read the cookie synchronously; DataStore's only API suspends.
+ * The PrefsManager API (PrefsManager interface) is unchanged — only the
+ * underlying storage changes from plain text to encrypted.
+ *
+ * A new file name ("ytmusic_remote_secure_prefs") is used so that any
+ * existing plaintext file is not fed to the decryptor.
  */
 @Singleton
 class SharedPreferencesManager @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
 ) : PreferencesManager {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("ytmusic_remote_prefs", Context.MODE_PRIVATE)
+    private val masterKey by lazy {
+        MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+    }
+
+    private val encryptedPrefs: SharedPreferences =
+        EncryptedSharedPreferences.create(
+            context,
+            "ytmusic_remote_secure_prefs", // new file name; old plaintext not fed to decryptor
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
 
     override var serverUrl: String?
-        get() = prefs.getString(KEY_SERVER_URL, null)
-        set(value) = prefs.edit { putString(KEY_SERVER_URL, value) }
+        get() = encryptedPrefs.getString(KEY_SERVER_URL, null)
+        set(value) = encryptedPrefs.edit { putString(KEY_SERVER_URL, value) }
 
     override var roomId: String?
-        get() = prefs.getString(KEY_ROOM_ID, null)
-        set(value) = prefs.edit { putString(KEY_ROOM_ID, value) }
+        get() = encryptedPrefs.getString(KEY_ROOM_ID, null)
+        set(value) = encryptedPrefs.edit { putString(KEY_ROOM_ID, value) }
 
     override var cookie: String?
-        get() = prefs.getString(KEY_COOKIE, null)
-        set(value) = prefs.edit { putString(KEY_COOKIE, value) }
+        get() = encryptedPrefs.getString(KEY_COOKIE, null)
+        set(value) = encryptedPrefs.edit { putString(KEY_COOKIE, value) }
 
     override fun saveServerUrl(url: String) {
         serverUrl = url.trimEnd('/')
@@ -46,7 +64,8 @@ class SharedPreferencesManager @Inject constructor(
     }
 
     override fun clearSession() {
-        prefs.edit {
+        // Clear all encrypted keys.
+        encryptedPrefs.edit {
             remove(KEY_SERVER_URL)
             remove(KEY_ROOM_ID)
             remove(KEY_COOKIE)

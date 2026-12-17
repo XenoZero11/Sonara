@@ -26,6 +26,14 @@ import kotlinx.coroutines.launch
  * command for the desktop. It also mirrors the desktop's state into the local
  * ExoPlayer: a new playing track fetches its signed [StreamSource] and starts
  * playback with the resolver's User-Agent; pausing pauses local audio.
+ *
+ * Ownership: the service does *not* own the ExoPlayer or the media session.
+ * Both are Hilt `@Singleton`s (see `PlaybackModule`) and therefore live for
+ * the whole app process, not for the service instance. [onDestroy] therefore
+ * pauses the player and abandons audio focus but never releases either of
+ * them — releasing an app-scoped singleton here would leave the wrapper
+ * inoperable for the rest of the process (and after a service restart).
+ * Release is left to process death.
  */
 @AndroidEntryPoint
 class PlaybackService : Service() {
@@ -73,6 +81,9 @@ class PlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android requires a foreground promotion within a few seconds of
+        // startForegroundService(), so this runs for every action including
+        // ACTION_STOP (which immediately demotes and stops the service).
         ensureForeground()
         when (intent?.action) {
             ACTION_PLAY -> {
@@ -88,13 +99,13 @@ class PlaybackService : Service() {
                 audioFocus.abandonFocus()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
-                // The service is deliberately stopping: Android must not
-                // restart it with a null intent.
-                return START_NOT_STICKY
             }
             ACTION_START -> Unit
         }
-        return START_STICKY
+        // State lives in WS memory; a null intent on restart would build an
+        // empty notification. Returning START_NOT_STICKY prevents Android from
+        // re-creating the service with no track context after a stop.
+        return START_NOT_STICKY
     }
 
     private fun ensureForeground() {
@@ -127,9 +138,14 @@ class PlaybackService : Service() {
         scope.launch {
             try {
                 getStreamUrl(track.videoId).onSuccess { source ->
+                    // Skip if the track changed or playback paused while the
+                    // stream lookup was in flight (stale-playback race).
+                    if (latestState.track?.videoId != track.videoId || !latestState.isPlaying) {
+                        return@onSuccess
+                    }
                     audioFocus.requestFocus()
                     player.setVolume(
-                        if (audioFocus.isDucked.value) DUCKED_VOLUME * state.volume else state.volume,
+                        if (audioFocus.isDucked.value) DUCKED_VOLUME * latestState.volume else latestState.volume,
                     )
                     player.play(source)
                 }
@@ -142,13 +158,10 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         scope.cancel()
         player.pause()
-        mediaSessionManager.release()
-        // Do NOT call player.release() here — the ExoPlayer singleton is
-        // app-scoped / Hilt @Singleton and releasing it would make the
-        // wrapper inoperable after service restart. Pause only; ownership
-        // belongs to the app or a dedicated scope elsewhere.
-        // currentSource = null is handled in the wrapper's release() if called
-        // at app shutdown, not per-service lifecycle.
+        // mediaSessionManager.release() removed — MediaSessionManager + bridge
+        // are Hilt @Singleton (PlaybackModule); ownership is app-scoped and
+        // release is left to process death / dedicated shutdown hook, not
+        // per-service lifecycle. Pause only; see the class-level comment.
         audioFocus.abandonFocus()
         foregroundStarted = false
         super.onDestroy()

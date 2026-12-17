@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ytmusic.remote.data.model.Track
+import com.ytmusic.remote.presentation.common.OfflineBanner
 import com.ytmusic.remote.presentation.nowplaying.components.TrackArtwork
 import kotlin.math.roundToInt
 

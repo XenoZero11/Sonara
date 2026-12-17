@@ -424,6 +424,73 @@ class WebSocketManagerTest {
         assertEquals("Socket is not connected", result.exceptionOrNull()?.message)
     }
 
+    // ---- Idempotent connect ---------------------------------------------------
+
+    @Test
+    fun `connecting twice with the same base and room while connecting keeps the first socket`() = runTest {
+        val manager = newManager()
+
+        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+
+        assertEquals(1, factory.sockets.size)
+        assertFalse(factory.sockets.single().closed)
+    }
+
+    @Test
+    fun `connecting twice with the same base and room while connected keeps the socket`() = runTest {
+        val manager = newManager()
+        manager.connect()
+        val socket = factory.sockets.single()
+        socket.open()
+
+        manager.connect()
+
+        assertEquals(1, factory.sockets.size)
+        assertFalse(socket.closed)
+        assertEquals(ConnectionState.Connected, manager.connectionStateFlow.value)
+    }
+
+    @Test
+    fun `connecting with ws scheme is idempotent against the normalized active pair`() = runTest {
+        val manager = newManager()
+        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        factory.sockets.single().open()
+
+        manager.connect("ws://192.168.1.50:8765", "ytm_abc123")
+
+        assertEquals(1, factory.sockets.size)
+        assertEquals(ConnectionState.Connected, manager.connectionStateFlow.value)
+    }
+
+    @Test
+    fun `connecting with a different base or room replaces the socket`() = runTest {
+        val manager = newManager()
+        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        val first = factory.sockets.single()
+        first.open()
+
+        manager.connect("http://192.168.1.60:8765", "ytm_abc123")
+
+        assertEquals(2, factory.sockets.size)
+        assertTrue(first.closed)
+        assertEquals(ConnectionState.Connecting, manager.connectionStateFlow.value)
+    }
+
+    @Test
+    fun `connect after disconnect opens a fresh socket`() = runTest {
+        val manager = newManager()
+        manager.connect()
+        factory.sockets.single().open()
+
+        manager.disconnect()
+        manager.connect()
+
+        assertEquals(2, factory.sockets.size)
+        assertFalse(factory.sockets.last().closed)
+        assertEquals(ConnectionState.Connecting, manager.connectionStateFlow.value)
+    }
+
     // ---- Reconnection ---------------------------------------------------------
 
     @Test

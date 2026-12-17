@@ -131,10 +131,20 @@ private val bottomBarItems = listOf(
 /**
  * Root composable: bottom bar + [NavHost] over all six destinations.
  *
- * [autoConnect] is evaluated once on first composition (cold start with a
- * saved pairing) and triggers [onAutoConnect]; [PairingScreen] itself navigates
- * to Now Playing when the socket reports Connected, so both a fresh pairing and
- * an auto-reconnect land on the same route.
+ * [autoConnect] is a *one-shot* trigger, not a live state: the caller decides
+ * whether the cold-start reconnect should happen at all (see
+ * [MainActivity][com.ytmusic.remote.MainActivity], which derives it from the
+ * stored pairing). The [LaunchedEffect] fires on first composition of each
+ * Activity instance, so rotation and process-death restore both re-run it.
+ * That is safe because `WebSocketManager.connect()` is idempotent: connecting
+ * again with the same base URL + room id while the socket is
+ * Connecting/Connected keeps the existing socket open (rotation), while a
+ * fresh process after system-initiated death reconnects the restored back
+ * stack instead of leaving the app permanently offline.
+ *
+ * [PairingScreen] itself navigates to Now Playing when the socket reports
+ * Connected, so both a fresh pairing and an auto-reconnect land on the same
+ * route.
  */
 @Composable
 fun AppNavHost(
@@ -160,7 +170,14 @@ fun AppNavHost(
                             selected = selectedTab == item.route,
                             onClick = {
                                 navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
+                                    // The graph's start destination is PAIRING,
+                                    // but pairing removes *itself* from the
+                                    // back stack once a connection succeeds, so
+                                    // `popUpTo(startDestination)` matches
+                                    // nothing and the tabs would stack up.
+                                    // Popping to the graph id keeps a single
+                                    // copy of every tab on the stack.
+                                    popUpTo(navController.graph.id) {
                                         saveState = true
                                     }
                                     launchSingleTop = true

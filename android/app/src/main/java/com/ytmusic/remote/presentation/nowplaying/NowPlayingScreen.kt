@@ -40,6 +40,7 @@ import com.ytmusic.remote.presentation.nowplaying.components.SeekBar
 import com.ytmusic.remote.presentation.nowplaying.components.TrackArtwork
 import com.ytmusic.remote.presentation.nowplaying.components.TrackMenu
 import com.ytmusic.remote.presentation.nowplaying.components.VolumeControl
+import com.ytmusic.remote.presentation.common.OfflineBanner
 
 @Composable
 fun NowPlayingScreen(
@@ -104,6 +105,10 @@ fun NowPlayingScreen(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            if (state.isOffline) {
+                OfflineBanner()
+            }
 
             Spacer(Modifier.height(16.dp))
 

@@ -107,11 +107,11 @@ class MediaSessionManager @Inject constructor(
  * Real media3 session.
  *
  * Player commands arriving from a controller (lock screen, notification,
- * Bluetooth) are intercepted by a [ForwardingPlayer], forwarded to the manager
- * and then the mirrored STATE drives the local player so media3's own state
- * stays coherent. The [ForwardingPlayer] play/pause callbacks only send the
- * remote command via transport — the local player's STATE mirrors the remote
- * desktop's state, preventing desync.
+ * Bluetooth) are intercepted by a [ForwardingPlayer] and forwarded to the
+ * manager; the [ForwardingPlayer] overrides play/pause/seek/next/previous to
+ * only send the remote command via transport and never call `super` on the
+ * local player. The local ExoPlayer is driven exclusively by the mirrored
+ * desktop STATE (see `PlaybackService`), which prevents local/remote desync.
  */
 class Media3SessionBridge(
     context: Context,
@@ -136,18 +136,19 @@ class Media3SessionBridge(
         }
 
         override fun seekTo(positionMs: Long) {
+            // Remote-only: the mirrored desktop STATE drives the local player
+            // position; calling super.seekTo would move local audio eagerly.
             callback?.onSeekTo(positionMs)
-            super.seekTo(positionMs)
         }
 
         override fun seekToNext() {
+            // Remote-only; do not call super.seekToNext on the local player.
             callback?.onSkipToNext()
-            super.seekToNext()
         }
 
         override fun seekToPrevious() {
+            // Remote-only; do not call super.seekToPrevious on the local player.
             callback?.onSkipToPrevious()
-            super.seekToPrevious()
         }
     }
 

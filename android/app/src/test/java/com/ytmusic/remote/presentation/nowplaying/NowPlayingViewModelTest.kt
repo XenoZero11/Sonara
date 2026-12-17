@@ -1,5 +1,6 @@
 package com.ytmusic.remote.presentation.nowplaying
 
+import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.data.model.LikeStatus
 import com.ytmusic.remote.data.model.PlaybackCommand
 import com.ytmusic.remote.data.model.PlaybackSnapshot
@@ -9,6 +10,7 @@ import com.ytmusic.remote.data.model.Track
 import com.ytmusic.remote.domain.usecase.ObservePlaybackStateUseCase
 import com.ytmusic.remote.domain.usecase.ObserveQueueUseCase
 import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
+import com.ytmusic.remote.fake.FakeConnectionMonitor
 import com.ytmusic.remote.fake.FakePlaybackEngine
 import com.ytmusic.remote.fake.FakePlaybackTransport
 import com.ytmusic.remote.playback.ExoPlayerWrapper
@@ -48,6 +50,7 @@ class NowPlayingViewModelTest {
     private lateinit var engine: FakePlaybackEngine
     private lateinit var player: ExoPlayerWrapper
     private lateinit var launcher: FakePlaybackServiceLauncher
+    private lateinit var connectionMonitor: FakeConnectionMonitor
     private lateinit var vm: NowPlayingViewModel
 
     @Before
@@ -56,13 +59,28 @@ class NowPlayingViewModelTest {
         engine = FakePlaybackEngine()
         player = ExoPlayerWrapper(engine)
         launcher = FakePlaybackServiceLauncher()
+        connectionMonitor = FakeConnectionMonitor()
         vm = NowPlayingViewModel(
             observePlaybackState = ObservePlaybackStateUseCase(transport),
             observeQueue = ObserveQueueUseCase(transport),
             sendCommand = SendPlaybackCommandUseCase(transport),
             player = player,
             serviceLauncher = launcher,
+            connectionMonitor = connectionMonitor,
         )
+    }
+
+    @Test
+    fun `socket disconnect turns on the offline flag`() = runTest {
+        connectionMonitor.set(ConnectionState.Disconnected)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isOffline)
+
+        connectionMonitor.set(ConnectionState.Connected)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isOffline)
     }
 
     private suspend fun emit(
