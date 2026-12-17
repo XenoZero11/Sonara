@@ -904,7 +904,7 @@ Debounce 300ms. Pagination on scroll. Cache results in Room.
   - PlaylistsScreen: grid of playlists, FAB to create
   - PlaylistDetailScreen: track list, reorder (drag-drop), edit metadata, delete
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```kotlin
 // test/library/PlaylistDetailViewModelTest.kt
@@ -915,15 +915,15 @@ Debounce 300ms. Pagination on scroll. Cache results in Room.
 }
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement all library screens**
+- [x] **Step 3: Implement all library screens**
 
 Use `LazyColumn`/`LazyGrid`. Drag-drop reorder via `ItemTouchHelper` (XML) or `Modifier.dragAndDrop` (Compose 1.6+).
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 

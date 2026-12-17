@@ -61,6 +61,18 @@ class LibraryRepository @Inject constructor(
         playlistDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     /**
+     * Clears the cached like after the desktop accepted a dislike.
+     *
+     * Without this the offline library (which reads the cache) would keep
+     * showing a song the user just swiped away, because the next refresh while
+     * the desktop is closed never reaches the server.
+     */
+    suspend fun markUnliked(videoId: String) {
+        val row = trackDao.getByVideoId(videoId) ?: return
+        trackDao.insert(row.copy(isLiked = false))
+    }
+
+    /**
      * Shared network-then-cache logic. A cache hit is a success because the UI
      * cannot tell a stale list from an empty one; an empty cache rethrows, since
      * showing "0 liked songs" when the desktop app is simply closed would read

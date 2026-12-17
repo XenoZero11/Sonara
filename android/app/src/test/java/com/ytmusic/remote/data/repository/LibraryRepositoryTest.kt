@@ -194,6 +194,24 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun `marking a track unliked clears the cached like so the offline library drops it`() = runTest {
+        api.likedSongsResponse = LibraryTracksResponse(tracks = listOf(song))
+
+        repo.getLikedSongs()
+        repo.markUnliked("dQw4w9WgXcQ")
+
+        assertFalse(trackDao.rows.getValue("dQw4w9WgXcQ").isLiked)
+        assertTrue(repo.observeLikedSongs().first().isEmpty())
+    }
+
+    @Test
+    fun `marking an unknown track unliked is a no-op`() = runTest {
+        repo.markUnliked("missing")
+
+        assertTrue(trackDao.rows.isEmpty())
+    }
+
+    @Test
     fun `playlists are observable while a refresh is in flight`() = runTest {
         api.playlistsResponse = PlaylistsResponse(playlists = listOf(playlist))
 
