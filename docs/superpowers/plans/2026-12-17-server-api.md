@@ -449,7 +449,7 @@ All mutating endpoints require valid cookies → 401 if missing.
 - Mobile: join room, receive STATE broadcasts
 - Ping/Pong every 8s; disconnect on 20s timeout
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 ```typescript
 test('mobile client connects and receives STATE', async () => {
@@ -459,15 +459,15 @@ test('mobile client connects and receives STATE', async () => {
 });
 ```
 
-- [ ] **Step 2: Run test → FAIL**
+- [x] **Step 2: Run test → FAIL**
 
-- [ ] **Step 3: Implement control-server.ts + message-types.ts**
+- [x] **Step 3: Implement control-server.ts + message-types.ts**
 
 Use `ws` library. Maintain `Map<roomId, { extension?: WebSocket, mobiles: Set<WebSocket> }>`.
 
-- [ ] **Step 4: Run test → PASS**
+- [x] **Step 4: Run test → PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
