@@ -67,10 +67,13 @@ export function createApp(options: CreateAppOptions): Express {
   const { createPlaylistsRouter } = require('./routes/playlists') as typeof import('./routes/playlists');
   const { createHealthRouter } = require('./routes/health') as typeof import('./routes/health');
 
+  const { createPairingRouter } = require('./routes/pairing') as typeof import('./routes/pairing');
+
   const healthOptions = { startedAt: options.startedAt };
   // Spec pins `/health`; the Android client polls `/api/health`.
   app.use('/health', createHealthRouter(deps, healthOptions));
   app.use('/api/health', createHealthRouter(deps, healthOptions));
+  app.use('/api/pairing', createPairingRouter(deps));
 
   app.use('/api', createSearchRouter(deps));
   app.use('/api/library', createLibraryRouter(deps));
