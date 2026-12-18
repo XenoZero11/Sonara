@@ -1,31 +1,22 @@
 package com.ytmusic.remote.presentation.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -40,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -48,8 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ytmusic.remote.data.model.Track
-import com.ytmusic.remote.presentation.common.OfflineBanner
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,27 +46,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    // A new query or chip is a new result list: keep the old scroll offset and
-    // the user lands in the middle of it (the LazyColumn only knows indices).
-    LaunchedEffect(state.query, state.filter) {
-        listState.scrollToItem(0)
-    }
-
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        }
-            .distinctUntilChanged()
-            .collect { lastVisible ->
-                val lastIndex = viewModel.uiState.value.results.lastIndex
-                if (lastIndex > 0 && lastVisible >= lastIndex - 2) {
-                    viewModel.onLoadMore()
-                }
-            }
-    }
 
     LaunchedEffect(state.error) {
         val error = state.error ?: return@LaunchedEffect
@@ -104,7 +72,7 @@ fun SearchScreen(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
                 singleLine = true,
-                placeholder = { Text("Search YouTube Music") },
+                placeholder = { Text("Search your library") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
@@ -122,26 +90,6 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SearchFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = state.filter == filter,
-                        onClick = { viewModel.onFilterChange(filter) },
-                        label = { Text(filter.label) },
-                    )
-                }
-            }
-
-            if (state.isOffline) {
-                OfflineBanner()
-            }
-
             when {
                 state.isLoading && state.results.isEmpty() -> {
                     Box(
@@ -153,31 +101,17 @@ fun SearchScreen(
                 }
 
                 state.showSuggestions -> {
-                    if (state.history.isEmpty()) {
-                        Text(
-                            text = "Search for songs, artists, albums and playlists.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(24.dp),
-                        )
-                    } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(items = state.history, key = { it }) { query ->
-                                ListItem(
-                                    headlineContent = { Text(query) },
-                                    leadingContent = {
-                                        Icon(Icons.Default.History, contentDescription = null)
-                                    },
-                                    modifier = Modifier.clickable { viewModel.onHistoryClick(query) },
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        text = "Search songs, artists or albums in your library.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(24.dp),
+                    )
                 }
 
                 state.results.isEmpty() && !state.isLoading -> {
                     Text(
-                        text = state.error ?: "No results for \"${state.query.trim()}\".",
+                        text = "No songs in your library match \"${state.query.trim()}\".",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(24.dp),
@@ -185,10 +119,7 @@ fun SearchScreen(
                 }
 
                 else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
                         itemsIndexed(
                             items = state.results,
                             key = { _, track -> track.videoId },
@@ -198,18 +129,6 @@ fun SearchScreen(
                                 onClick = { viewModel.onResultClick(track) },
                                 onLongClick = { viewModel.onResultLongClick(track) },
                             )
-                        }
-                        if (state.isLoadingMore) {
-                            item(key = "loading-more") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            }
                         }
                     }
                 }
@@ -223,7 +142,6 @@ fun SearchScreen(
                 track = track,
                 state = state,
                 onPlayNow = { viewModel.onResultClick(track) },
-                onRadio = viewModel::onRadioClick,
                 onAddToPlaylist = viewModel::onAddToPlaylistClick,
             )
         }
@@ -235,7 +153,6 @@ private fun TrackActionsSheet(
     track: Track,
     state: SearchUiState,
     onPlayNow: () -> Unit,
-    onRadio: () -> Unit,
     onAddToPlaylist: (String) -> Unit,
 ) {
     Column(
@@ -257,7 +174,6 @@ private fun TrackActionsSheet(
             )
         }
         ActionRow(icon = Icons.Default.PlayArrow, label = "Play now", onClick = onPlayNow)
-        ActionRow(icon = Icons.Default.Radio, label = "Start radio", onClick = onRadio)
         Text(
             text = "Add to playlist",
             style = MaterialTheme.typography.labelLarge,
@@ -266,7 +182,7 @@ private fun TrackActionsSheet(
         )
         if (state.playlists.isEmpty()) {
             Text(
-                text = "No playlists available.",
+                text = "No playlists yet. Create one in Library first.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),

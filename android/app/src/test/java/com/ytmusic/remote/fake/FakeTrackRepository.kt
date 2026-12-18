@@ -42,6 +42,9 @@ class FakeTrackRepository(
     /** When set, [uploadTrack] suspends on this gate before returning a result. */
     var uploadTrackGate: CompletableDeferred<Unit>? = null
 
+    /** When set, [searchTracks] suspends on this gate before returning a result. */
+    var searchTracksGate: CompletableDeferred<Unit>? = null
+
     var getTracksCallCount: Int = 0
         private set
     val searchTracksCalls: MutableList<String> = mutableListOf()
@@ -60,6 +63,7 @@ class FakeTrackRepository(
 
     override suspend fun searchTracks(query: String): Result<List<Track>> {
         searchTracksCalls += query
+        searchTracksGate?.await()
         searchTracksFailure?.let { return Result.failure(it) }
         val explicit = searchResults
         if (explicit != null) return Result.success(explicit)
