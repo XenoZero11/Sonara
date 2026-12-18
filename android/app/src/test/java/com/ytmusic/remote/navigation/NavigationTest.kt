@@ -1,6 +1,5 @@
 package com.ytmusic.remote.navigation
 
-import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.presentation.common.AppNavigation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,66 +8,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Navigation decisions as plain functions.
- *
- * The plan's example test drove a real `NavController` inside `MainActivity`
- * with `launchFragment`, which needs an instrumented device/Robolectric. The
- * routing rules themselves (which destinations exist, where pairing and logout
- * land, how a playlist id travels through the route, which tab is highlighted,
- * whether the bottom bar is visible) are pure Kotlin and are verified here;
- * the Compose wiring in [AppNavigation] is compiled and checked by hand only.
+ * Pure navigation rules for the Supabase-backed app: seven destinations, five
+ * bottom-bar tabs, upload and playlist detail as Library children, and the
+ * playlist id escaping/decoding contract. The Compose wiring in [AppNavHost]
+ * is compiled separately.
  */
 class NavigationTest {
 
     @Test
-    fun `pairing is the start destination and the graph declares all six routes`() {
-        assertEquals("pairing", AppNavigation.START_DESTINATION)
-        assertEquals("pairing", AppNavigation.PAIRING)
+    fun `library is the start destination and the graph declares all seven routes`() {
+        assertEquals("library", AppNavigation.START_DESTINATION)
+        assertEquals("library", AppNavigation.LIBRARY)
         assertEquals("nowplaying", AppNavigation.NOW_PLAYING)
         assertEquals("search", AppNavigation.SEARCH)
-        assertEquals("library", AppNavigation.LIBRARY)
-        assertEquals("playlist_detail/{playlistId}", AppNavigation.PLAYLIST_DETAIL)
+        assertEquals("history", AppNavigation.HISTORY)
+        assertEquals("upload", AppNavigation.UPLOAD)
         assertEquals("settings", AppNavigation.SETTINGS)
+        assertEquals("playlist_detail/{playlistId}", AppNavigation.PLAYLIST_DETAIL)
+        assertEquals("playlistId", AppNavigation.PLAYLIST_ID_ARG)
+        assertEquals(7, AppNavigation.allRoutes.size)
         assertEquals(
             setOf(
-                AppNavigation.PAIRING,
+                AppNavigation.LIBRARY,
                 AppNavigation.NOW_PLAYING,
                 AppNavigation.SEARCH,
-                AppNavigation.LIBRARY,
-                AppNavigation.PLAYLIST_DETAIL,
+                AppNavigation.HISTORY,
+                AppNavigation.UPLOAD,
                 AppNavigation.SETTINGS,
+                AppNavigation.PLAYLIST_DETAIL,
             ),
             AppNavigation.allRoutes,
         )
+        assertFalse("pairing" in AppNavigation.allRoutes)
     }
 
     @Test
-    fun `pairing navigates to now playing once the socket is connected`() {
-        assertEquals("nowplaying", AppNavigation.routeAfterConnect())
-        assertTrue(AppNavigation.shouldNavigateToNowPlaying(ConnectionState.Connected))
-    }
-
-    @Test
-    fun `pairing does not navigate while connecting reconnecting or disconnected`() {
-        assertFalse(AppNavigation.shouldNavigateToNowPlaying(ConnectionState.Connecting))
-        assertFalse(AppNavigation.shouldNavigateToNowPlaying(ConnectionState.Reconnecting(1)))
-        assertFalse(AppNavigation.shouldNavigateToNowPlaying(ConnectionState.Disconnected))
-    }
-
-    @Test
-    fun `logout returns to pairing`() {
-        assertEquals("pairing", AppNavigation.routeAfterLogout())
-        assertTrue(AppNavigation.shouldNavigateToPairing(isLoggedOut = true))
-        assertFalse(AppNavigation.shouldNavigateToPairing(isLoggedOut = false))
-    }
-
-    @Test
-    fun `auto connect only when both a server url and a room id were saved`() {
-        assertTrue(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", "ytm_abc123"))
-        assertFalse(AppNavigation.shouldAutoConnect(null, "ytm_abc123"))
-        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", null))
-        assertFalse(AppNavigation.shouldAutoConnect("  ", "ytm_abc123"))
-        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", ""))
+    fun `bottom bar has five top level routes in order`() {
+        assertEquals(
+            listOf("library", "nowplaying", "search", "history", "settings"),
+            AppNavigation.topLevelRoutes,
+        )
     }
 
     @Test
@@ -79,48 +58,51 @@ class NavigationTest {
     }
 
     @Test
-    fun `playlist ids with slashes and spaces are escaped in the route`() {
-        val id = "PL/a b+c?d"
+    fun `playlist id with slash and space round trips through an encoded segment`() {
+        val id = "abc/def 1"
         val route = AppNavigation.playlistDetailRoute(id)
-        assertFalse(route.substringAfter("playlist_detail/").contains('/'))
+        assertTrue(route.startsWith("playlist_detail/"))
+        assertFalse(route.removePrefix("playlist_detail/").contains('/'))
         assertEquals(id, AppNavigation.playlistIdFromRoute(route))
     }
 
     @Test
-    fun `playlist id is null for the pattern route or unrelated routes`() {
-        assertNull(AppNavigation.playlistIdFromRoute(AppNavigation.PLAYLIST_DETAIL))
-        assertNull(AppNavigation.playlistIdFromRoute(AppNavigation.LIBRARY))
-        assertNull(AppNavigation.playlistIdFromRoute("playlist_detail/"))
+    fun `playlist id is null for null wrong prefix template empty or raw slash segment`() {
         assertNull(AppNavigation.playlistIdFromRoute(null))
+        assertNull(AppNavigation.playlistIdFromRoute(AppNavigation.LIBRARY))
+        assertNull(AppNavigation.playlistIdFromRoute(AppNavigation.UPLOAD))
+        assertNull(AppNavigation.playlistIdFromRoute(AppNavigation.PLAYLIST_DETAIL))
+        assertNull(AppNavigation.playlistIdFromRoute("playlist_detail/{playlistId}"))
+        assertNull(AppNavigation.playlistIdFromRoute("playlist_detail/"))
+        assertNull(AppNavigation.playlistIdFromRoute("playlist_detail/a/b"))
     }
 
     @Test
-    fun `bottom bar items are the four top level tabs`() {
-        assertEquals(
-            listOf("nowplaying", "search", "library", "settings"),
-            AppNavigation.topLevelRoutes,
-        )
-    }
-
-    @Test
-    fun `bottom bar is shown on top level screens and playlist detail but not pairing`() {
+    fun `bottom bar is shown on five tabs upload and playlist detail`() {
+        assertTrue(AppNavigation.showBottomBar(AppNavigation.LIBRARY))
         assertTrue(AppNavigation.showBottomBar(AppNavigation.NOW_PLAYING))
         assertTrue(AppNavigation.showBottomBar(AppNavigation.SEARCH))
-        assertTrue(AppNavigation.showBottomBar(AppNavigation.LIBRARY))
+        assertTrue(AppNavigation.showBottomBar(AppNavigation.HISTORY))
         assertTrue(AppNavigation.showBottomBar(AppNavigation.SETTINGS))
+        assertTrue(AppNavigation.showBottomBar(AppNavigation.UPLOAD))
+        assertTrue(AppNavigation.showBottomBar("playlist_detail/x"))
         assertTrue(AppNavigation.showBottomBar(AppNavigation.PLAYLIST_DETAIL))
-        assertFalse(AppNavigation.showBottomBar(AppNavigation.PAIRING))
         assertFalse(AppNavigation.showBottomBar(null))
+        assertFalse(AppNavigation.showBottomBar("pairing"))
+        assertFalse(AppNavigation.showBottomBar("unknown"))
     }
 
     @Test
-    fun `playlist detail keeps the library tab highlighted`() {
-        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute(AppNavigation.PLAYLIST_DETAIL))
+    fun `upload and playlist detail keep the library tab selected`() {
+        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute(AppNavigation.LIBRARY))
         assertEquals(AppNavigation.NOW_PLAYING, AppNavigation.selectedTopLevelRoute(AppNavigation.NOW_PLAYING))
         assertEquals(AppNavigation.SEARCH, AppNavigation.selectedTopLevelRoute(AppNavigation.SEARCH))
-        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute(AppNavigation.LIBRARY))
+        assertEquals(AppNavigation.HISTORY, AppNavigation.selectedTopLevelRoute(AppNavigation.HISTORY))
         assertEquals(AppNavigation.SETTINGS, AppNavigation.selectedTopLevelRoute(AppNavigation.SETTINGS))
-        assertNull(AppNavigation.selectedTopLevelRoute(AppNavigation.PAIRING))
+        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute(AppNavigation.UPLOAD))
+        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute("playlist_detail/x"))
+        assertEquals(AppNavigation.LIBRARY, AppNavigation.selectedTopLevelRoute(AppNavigation.PLAYLIST_DETAIL))
+        assertNull(AppNavigation.selectedTopLevelRoute("pairing"))
         assertNull(AppNavigation.selectedTopLevelRoute("unknown"))
         assertNull(AppNavigation.selectedTopLevelRoute(null))
     }

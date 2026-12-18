@@ -1,19 +1,23 @@
 package com.ytmusic.remote.presentation.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,27 +28,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ytmusic.remote.presentation.common.OfflineBanner
+import com.ytmusic.remote.data.model.Playlist
+import com.ytmusic.remote.data.model.Track
 
 /**
- * Library hub: Liked Songs, Playlists, Artists and Albums.
+ * Library hub: uploaded Songs, Liked Songs and Playlists.
  *
- * Artists and Albums have no endpoint in the server contract (search only
- * returns tracks for every filter), so those tabs explain where to find the
- * data instead of inventing a list. Playlists opening/creating is surfaced to
- * the caller through [onOpenPlaylist] so the navigation graph (Task 14) can
- * route into [PlaylistDetailScreen].
+ * Refreshes from Supabase on every resume, forwards playback/deletion actions
+ * to [LibraryViewModel], and surfaces playlist opening to the caller through
+ * [onOpenPlaylist] so the navigation graph can route into
+ * [PlaylistDetailScreen]. Deleting a song or playlist asks for confirmation
+ * first.
  */
 @Composable
 fun LibraryScreen(
     modifier: Modifier = Modifier,
     onOpenPlaylist: (String) -> Unit = {},
+    onUploadClick: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var pendingDeleteTrack by remember { mutableStateOf<Track?>(null) }
+    var pendingDeletePlaylist by remember { mutableStateOf<Playlist?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refresh()
+    }
 
     LaunchedEffect(state.error) {
         val error = state.error ?: return@LaunchedEffect
@@ -62,9 +76,14 @@ fun LibraryScreen(
         viewModel.onCreatedPlaylistHandled()
     }
 
-    androidx.compose.material3.Scaffold(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onUploadClick) {
+                Icon(Icons.Default.Upload, contentDescription = "Upload")
+            }
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -77,10 +96,6 @@ fun LibraryScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
 
-            if (state.isOffline) {
-                OfflineBanner()
-            }
-
             TabRow(selectedTabIndex = state.selectedTab.ordinal) {
                 LibraryTab.entries.forEach { tab ->
                     Tab(
@@ -92,6 +107,15 @@ fun LibraryScreen(
             }
 
             when (state.selectedTab) {
+                LibraryTab.SONGS -> SongsScreen(
+                    tracks = state.tracks,
+                    isLoading = state.isLoading,
+                    onTrackClick = viewModel::onSongsTrackClick,
+                    onDeleteTrack = { pendingDeleteTrack = it },
+                    onPlayAll = viewModel::onPlaySongsAll,
+                    onShuffle = viewModel::onShuffleSongs,
+                )
+
                 LibraryTab.LIKED -> LikedSongsScreen(
                     tracks = state.likedSongs,
                     isLoading = state.isLoading,
@@ -106,14 +130,7 @@ fun LibraryScreen(
                     isLoading = state.isLoading,
                     onPlaylistClick = { playlist -> onOpenPlaylist(playlist.playlistId) },
                     onCreateClick = { showCreateDialog = true },
-                )
-
-                LibraryTab.ARTISTS -> UnavailableTab(
-                    text = "Artists aren't available in the library API yet — find them with Search.",
-                )
-
-                LibraryTab.ALBUMS -> UnavailableTab(
-                    text = "Albums aren't available in the library API yet — find them with Search.",
+                    onDeleteClick = { pendingDeletePlaylist = it },
                 )
             }
         }
@@ -128,20 +145,50 @@ fun LibraryScreen(
             },
         )
     }
-}
 
-@Composable
-private fun UnavailableTab(text: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    pendingDeleteTrack?.let { track ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTrack = null },
+            title = { Text("Delete song?") },
+            text = {
+                Text("\"${track.title}\" will be removed from your library, along with its audio file.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteTrack = null
+                        viewModel.onDeleteTrack(track)
+                    },
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTrack = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    pendingDeletePlaylist?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { pendingDeletePlaylist = null },
+            title = { Text("Delete playlist?") },
+            text = {
+                Text("\"${playlist.title}\" and its track list will be removed.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeletePlaylist = null
+                        viewModel.onDeletePlaylist(playlist)
+                    },
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePlaylist = null }) { Text("Cancel") }
+            },
         )
     }
 }

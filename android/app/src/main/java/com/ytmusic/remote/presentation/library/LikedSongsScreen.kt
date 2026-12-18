@@ -82,7 +82,7 @@ fun LikedSongsScreen(
 
             tracks.isEmpty() -> {
                 Text(
-                    text = "No liked songs yet. Tap the heart on Now Playing to save one.",
+                    text = "No liked songs yet. Tap the like button on Now Playing to save one.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(24.dp),
