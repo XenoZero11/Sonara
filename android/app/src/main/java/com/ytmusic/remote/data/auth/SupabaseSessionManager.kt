@@ -5,6 +5,8 @@ import com.ytmusic.remote.domain.auth.AuthSession
 import com.ytmusic.remote.domain.auth.AuthState
 import com.ytmusic.remote.domain.auth.AuthUser
 import com.ytmusic.remote.domain.auth.SessionManager
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
  *    [AuthState.SignedOut] (local logout always succeeds), while returning the
  *    gateway's original result so the UI can surface a remote error.
  */
-class SupabaseSessionManager(
+@Singleton
+class SupabaseSessionManager @Inject constructor(
     private val authGateway: AuthGateway,
 ) : SessionManager {
 
