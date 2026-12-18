@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Helper: safely escape a value for use inside a Kotlin string literal in BuildConfig.
+// Helper: safely escape a value for use inside a Java string literal in BuildConfig.
 // Backslashes and double-quotes are escaped; newlines become \n.
 fun escapeKotlinString(value: String): String =
     value
