@@ -43,7 +43,7 @@ import com.ytmusic.remote.presentation.nowplaying.components.TrackArtwork
  * are removed by swiping from the end.
  *
  * The swipe calls [onRemoveLiked] and always springs the row back: removal is
- * asynchronous and can fail when the desktop is offline, in which case the row
+ * asynchronous and can fail (for example when offline), in which case the row
  * must stay visible. On success the ViewModel drops the row from the list and
  * the keyed item disappears on its own.
  */

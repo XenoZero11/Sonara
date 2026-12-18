@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ytmusic.remote.data.model.Track
 
-/** Bottom sheet listing the desktop's queue; tapping a row plays it. */
+/** Bottom sheet listing the playback queue; tapping a row plays it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(

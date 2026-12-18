@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Where the local audio player is, independent of the desktop's state. */
+/** Where the local audio player is. */
 enum class PlaybackState {
     IDLE,
     BUFFERING,
