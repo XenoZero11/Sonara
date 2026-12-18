@@ -57,11 +57,14 @@ class PlayerController @Inject constructor(
         scope.launch {
             var previousState: PlaybackState? = null
             player.playbackStateFlow.collect { playbackState ->
-                if (playbackState == PlaybackState.ENDED && previousState != PlaybackState.ENDED) {
-                    previousState = playbackState
-                    onTrackEnded()
-                } else {
-                    previousState = playbackState
+                val wasEnded = previousState == PlaybackState.ENDED
+                previousState = playbackState
+                if (playbackState == PlaybackState.ENDED && !wasEnded) {
+                    // Keep the collector non-suspending: a slow signed-URL fetch
+                    // for auto-advance must not block observing later transitions.
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        handleTrackEndedSafely()
+                    }
                 }
             }
         }
@@ -391,6 +394,16 @@ class PlayerController @Inject constructor(
             throw cancellation
         } catch (_: Throwable) {
             // History failures must never break playback.
+        }
+    }
+
+    private suspend fun handleTrackEndedSafely() {
+        try {
+            onTrackEnded()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Throwable) {
+            // An ended-handling failure must never kill the playback state collector.
         }
     }
 

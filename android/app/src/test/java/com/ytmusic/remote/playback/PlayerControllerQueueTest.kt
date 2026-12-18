@@ -554,6 +554,64 @@ class PlayerControllerQueueTest {
         assertEquals(1, engine.resumeCalls)
         assertTrue(controller.state.value.isPlaying)
         assertEquals(0L, controller.state.value.positionMs)
+
+        // A real READY -> ENDED transition after the replay is observed again.
+        engine.emit(PlaybackState.READY)
+        runCurrent()
+        engine.emit(PlaybackState.ENDED)
+        runCurrent()
+
+        assertEquals(listOf(0L, 0L), engine.seeks)
+        assertEquals(2, engine.resumeCalls)
+        assertTrue(controller.state.value.isPlaying)
+        assertEquals(0L, controller.state.value.positionMs)
+    }
+
+    @Test
+    fun `ended auto advance does not block observing the next track's ended transition`() = runTest {
+        val controller = newController()
+        runCurrent()
+        val queue = listOf(track("A"), track("B"))
+        controller.playTrack(queue[0], queue = queue, index = 0)
+        val gateB = CompletableDeferred<Result<String>>()
+        trackRepository.signedUrlGates["B"] = gateB
+
+        engine.emit(PlaybackState.ENDED)
+        runCurrent()
+        // The NONE auto-advance has moved state to B but is waiting on its URL.
+        assertEquals("B", controller.state.value.track?.videoId)
+        assertFalse(controller.state.value.isPlaying)
+
+        val newerTrack = track("C")
+        assertTrue(
+            controller.playTrack(newerTrack, queue = listOf(newerTrack), index = 0).isSuccess,
+        )
+        engine.emit(PlaybackState.READY)
+        runCurrent()
+        assertEquals("C", controller.state.value.track?.videoId)
+        assertTrue(controller.state.value.isPlaying)
+
+        engine.emit(PlaybackState.ENDED)
+        runCurrent()
+
+        // The newer track's ENDED must be handled even though B's fetch is pending.
+        val endedState = controller.state.value
+        assertEquals(newerTrack, endedState.track)
+        assertFalse(endedState.isPlaying)
+        assertEquals(newerTrack.durationMs, endedState.positionMs)
+
+        gateB.complete(Result.success("https://signed.test/b.mp3"))
+        runCurrent()
+
+        val finalState = controller.state.value
+        assertEquals(newerTrack, finalState.track)
+        assertFalse(finalState.isPlaying)
+        assertEquals(newerTrack.durationMs, finalState.positionMs)
+        assertEquals(0, finalState.currentIndex)
+        assertEquals(listOf(newerTrack), finalState.queue)
+        assertEquals(StreamSource("C", expectedSignedUrl), engine.played.last())
+        assertEquals(2, engine.played.size)
+        assertEquals(listOf("A", "C"), historyRepository.recordPlayCalls)
     }
 
     @Test
