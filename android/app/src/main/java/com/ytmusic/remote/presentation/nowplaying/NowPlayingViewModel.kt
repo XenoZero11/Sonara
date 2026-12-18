@@ -3,26 +3,15 @@ package com.ytmusic.remote.presentation.nowplaying
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ytmusic.remote.data.model.LikeStatus
-import com.ytmusic.remote.data.model.PlaybackCommand
-import com.ytmusic.remote.data.model.PlaybackSnapshot
-import com.ytmusic.remote.data.model.ConnectionState
-import com.ytmusic.remote.domain.ConnectionMonitor
-import com.ytmusic.remote.data.model.QueueState
 import com.ytmusic.remote.data.model.RepeatMode
 import com.ytmusic.remote.data.model.Track
-import com.ytmusic.remote.domain.usecase.ObservePlaybackStateUseCase
-import com.ytmusic.remote.domain.usecase.ObserveQueueUseCase
-import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
-import com.ytmusic.remote.playback.ExoPlayerWrapper
-import com.ytmusic.remote.playback.PlaybackServiceLauncher
+import com.ytmusic.remote.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -39,8 +28,6 @@ data class NowPlayingUiState(
     val likeStatus: LikeStatus = LikeStatus.INDIFFERENT,
     val queue: List<Track> = emptyList(),
     val currentIndex: Int = 0,
-    /** True while the control socket is not connected; drives the Offline banner. */
-    val isOffline: Boolean = false,
     val error: String? = null,
 ) {
     val hasTrack: Boolean get() = track != null
@@ -55,70 +42,39 @@ data class NowPlayingUiState(
 }
 
 /**
- * Main control screen state machine.
- *
- * Server state comes from the socket-backed use cases; user actions are sent as
- * [PlaybackCommand]s and mirrored onto the local player where it makes sense
- * without waiting for a round trip (seek, volume, pause). Starting local
- * streaming and stream-URL fetching stay in `PlaybackService`, the single owner
- * of the ExoPlayer pipeline, so only one component calls `/api/playback/stream`.
- *
- * The control socket's health is observed through [ConnectionMonitor] (same
- * pattern as `LibraryViewModel`) so the screen can show an offline banner
- * instead of silently pretending the last mirrored state is live.
+ * State holder for the Now Playing screen, driven entirely by the local
+ * [PlayerController]. The controller's own ticker refreshes the playback
+ * snapshot, so the screen follows position changes without a volume override;
+ * the only UI-local overlay is [scrubPosition], held while the user drags the
+ * seek slider and cleared in [onSeekFinished].
  */
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
-    private val observePlaybackState: ObservePlaybackStateUseCase,
-    private val observeQueue: ObserveQueueUseCase,
-    private val sendCommand: SendPlaybackCommandUseCase,
-    private val player: ExoPlayerWrapper,
-    private val serviceLauncher: PlaybackServiceLauncher,
-    connectionMonitor: ConnectionMonitor,
+    private val controller: PlayerController,
 ) : ViewModel() {
 
-    /** Non-null while the user is dragging the seek slider, until fresh state arrives. */
+    /** Non-null while the user is dragging the seek slider. */
     private val scrubPosition = MutableStateFlow<Long?>(null)
-
-    /** Non-null while the user is moving the volume slider, until fresh state arrives. */
-    private val volumeOverride = MutableStateFlow<Float?>(null)
 
     private val error = MutableStateFlow<String?>(null)
 
-    /** Socket health; `true` whenever the socket is not Connected. */
-    private val isOffline = MutableStateFlow(false)
-
-    /** Packs the two scalar state flags so the main combine stays within its typed overload. */
-    private val status = combine(error, isOffline) { errorMessage, offline ->
-        errorMessage to offline
-    }
-
     val uiState: StateFlow<NowPlayingUiState> = combine(
-        observePlaybackState()
-            .onStart { emit(PlaybackSnapshot(track = null)) }
-            .onEach {
-                scrubPosition.value = null
-                volumeOverride.value = null
-            },
-        observeQueue().onStart { emit(QueueState()) },
+        controller.state,
         scrubPosition,
-        volumeOverride,
-        status,
-    ) { state, queue, scrub, volume, (errorMessage, offline) ->
-        val track = state.track
+        error,
+    ) { snapshot, scrub, errorMessage ->
         NowPlayingUiState(
-            track = track,
-            isPlaying = state.isPlaying,
-            positionMs = scrub ?: state.positionMs,
-            durationMs = track?.durationMs ?: 0L,
-            volume = volume ?: state.volume,
-            muted = state.muted,
-            shuffle = state.shuffle,
-            repeatMode = state.repeatMode,
-            likeStatus = state.likeStatus,
-            queue = queue.tracks,
-            currentIndex = queue.currentIndex,
-            isOffline = offline,
+            track = snapshot.track,
+            isPlaying = snapshot.isPlaying,
+            positionMs = (scrub ?: snapshot.positionMs).coerceAtLeast(0L),
+            durationMs = snapshot.track?.durationMs?.coerceAtLeast(0L) ?: 0L,
+            volume = snapshot.volume,
+            muted = snapshot.muted,
+            shuffle = snapshot.shuffle,
+            repeatMode = snapshot.repeatMode,
+            likeStatus = snapshot.likeStatus,
+            queue = snapshot.queue,
+            currentIndex = snapshot.currentIndex,
             error = errorMessage,
         )
     }.stateIn(
@@ -127,113 +83,90 @@ class NowPlayingViewModel @Inject constructor(
         initialValue = NowPlayingUiState(),
     )
 
-    init {
-        viewModelScope.launch {
-            connectionMonitor.connectionState.collect { state ->
-                isOffline.value = state !is ConnectionState.Connected
-            }
-        }
-    }
-
     fun onPlayClick() {
-        val result = sendCommand(PlaybackCommand.Play)
-        if (result.isSuccess) {
-            error.value = null
-            serviceLauncher.start()
-            val track = uiState.value.track
-            if (track != null && player.currentVideoId == track.videoId) {
-                player.resume()
-            }
-        } else {
-            error.value = NOT_CONNECTED
+        viewModelScope.launch {
+            controller.resume().fold(
+                onSuccess = { error.value = null },
+                onFailure = { error.value = it.message ?: PLAYBACK_FAILED },
+            )
         }
     }
 
     fun onPauseClick() {
-        send(PlaybackCommand.Pause)
-        player.pause()
+        viewModelScope.launch {
+            controller.pause()
+            error.value = null
+        }
     }
 
     fun onNextClick() {
-        send(PlaybackCommand.Next)
+        viewModelScope.launch {
+            controller.next().fold(
+                onSuccess = { error.value = null },
+                onFailure = { error.value = it.message ?: PLAYBACK_FAILED },
+            )
+        }
     }
 
     fun onPreviousClick() {
-        send(PlaybackCommand.Previous)
+        viewModelScope.launch {
+            controller.previous().fold(
+                onSuccess = { error.value = null },
+                onFailure = { error.value = it.message ?: PLAYBACK_FAILED },
+            )
+        }
     }
 
     fun onSeek(positionMs: Long) {
-        val clamped = clampPosition(positionMs)
-        scrubPosition.value = clamped
-        player.seekTo(clamped)
+        scrubPosition.value = clampPosition(positionMs)
     }
 
     fun onSeekFinished(positionMs: Long) {
         val clamped = clampPosition(positionMs)
-        scrubPosition.value = clamped
-        send(PlaybackCommand.Seek(clamped))
+        controller.seekTo(clamped)
+        scrubPosition.value = null
     }
 
     fun onVolumeChange(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
-        volumeOverride.value = clamped
-        player.setVolume(clamped)
+        controller.setVolume(volume.coerceIn(0f, 1f))
     }
 
     fun onVolumeChangeFinished(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
-        volumeOverride.value = clamped
-        send(PlaybackCommand.SetVolume(clamped))
+        controller.setVolume(volume.coerceIn(0f, 1f))
     }
 
     fun onShuffleClick() {
-        send(PlaybackCommand.SetShuffle(!uiState.value.shuffle))
+        controller.setShuffle(!uiState.value.shuffle)
     }
 
     fun onRepeatClick() {
-        val next = when (uiState.value.repeatMode) {
-            RepeatMode.NONE -> RepeatMode.ALL
-            RepeatMode.ALL -> RepeatMode.ONE
-            RepeatMode.ONE -> RepeatMode.NONE
-        }
-        send(PlaybackCommand.SetRepeat(next))
+        controller.cycleRepeat()
     }
 
     fun onLikeClick() {
-        val track = uiState.value.track ?: return
-        send(PlaybackCommand.Like(track.videoId))
-    }
-
-    fun onDislikeClick() {
-        val track = uiState.value.track ?: return
-        send(PlaybackCommand.Dislike(track.videoId))
+        viewModelScope.launch {
+            controller.toggleLike().fold(
+                onSuccess = { error.value = null },
+                onFailure = { error.value = it.message ?: LIKE_FAILED },
+            )
+        }
     }
 
     fun onMuteClick() {
-        send(PlaybackCommand.SetMuted(!uiState.value.muted))
-    }
-
-    fun onRadioClick() {
-        val track = uiState.value.track ?: return
-        send(PlaybackCommand.PlayRadio(track.videoId))
+        controller.toggleMute()
     }
 
     fun onQueueTrackClick(index: Int) {
-        val track = uiState.value.queue.getOrNull(index) ?: return
-        send(PlaybackCommand.PlayTrack(track.videoId, index = index))
+        viewModelScope.launch {
+            controller.playAt(index).fold(
+                onSuccess = { error.value = null },
+                onFailure = { error.value = it.message ?: PLAYBACK_FAILED },
+            )
+        }
     }
 
     fun onErrorDismissed() {
         error.value = null
-    }
-
-    private fun send(command: PlaybackCommand) {
-        val result = sendCommand(command)
-        if (result.isSuccess) {
-            error.value = null
-        } else {
-            error.value = NOT_CONNECTED
-        }
     }
 
     private fun clampPosition(positionMs: Long): Long {
@@ -243,6 +176,7 @@ class NowPlayingViewModel @Inject constructor(
     }
 
     companion object {
-        const val NOT_CONNECTED = "Not connected to the desktop — open the extension and try again."
+        const val PLAYBACK_FAILED = "Could not play this song."
+        const val LIKE_FAILED = "Could not update liked songs."
     }
 }

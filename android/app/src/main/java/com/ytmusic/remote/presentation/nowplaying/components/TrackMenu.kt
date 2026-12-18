@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -17,15 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
-/**
- * Three-dot overflow menu: start a radio from the current track and open the
- * queue. Playlist actions live in the Library tab, where there is a playlist
- * to act on.
- */
+/** Overflow menu: open the play queue. */
 @Composable
 fun TrackMenu(
     enabled: Boolean,
-    onRadioClick: () -> Unit,
     onQueueClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -38,14 +32,6 @@ fun TrackMenu(
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("Start radio") },
-                leadingIcon = { Icon(Icons.Default.Radio, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onRadioClick()
-                },
-            )
             DropdownMenuItem(
                 text = { Text("Queue") },
                 leadingIcon = { Icon(Icons.Default.QueueMusic, contentDescription = null) },
