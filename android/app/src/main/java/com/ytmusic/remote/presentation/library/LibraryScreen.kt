@@ -80,8 +80,11 @@ fun LibraryScreen(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onUploadClick) {
-                Icon(Icons.Default.Upload, contentDescription = "Upload")
+            // PlaylistsScreen owns the FAB corner on the Playlists tab.
+            if (state.selectedTab != LibraryTab.PLAYLISTS) {
+                FloatingActionButton(onClick = onUploadClick) {
+                    Icon(Icons.Default.Upload, contentDescription = "Upload")
+                }
             }
         },
     ) { padding ->

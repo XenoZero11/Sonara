@@ -3,6 +3,7 @@ package com.ytmusic.remote.presentation.library
 import com.ytmusic.remote.data.model.Playlist
 import com.ytmusic.remote.data.model.StreamSource
 import com.ytmusic.remote.data.model.Track
+import com.ytmusic.remote.data.repository.TrackRepository
 import com.ytmusic.remote.fake.FakeAudioFocusHandle
 import com.ytmusic.remote.fake.FakeHistoryRepository
 import com.ytmusic.remote.fake.FakeMusicPlaylistRepository
@@ -111,6 +112,37 @@ class LibraryViewModelTest {
         assertEquals(1, trackRepository.getTracksCallCount)
         assertEquals(1, trackRepository.getLikedTracksCallCount)
         assertEquals(1, playlistRepository.getPlaylistsCallCount)
+    }
+
+    @Test
+    fun `refresh calls tracks then liked songs then playlists in order`() = runTest {
+        val calls = mutableListOf<String>()
+        val orderedTracks = object : TrackRepository by trackRepository {
+            override suspend fun getTracks(): Result<List<Track>> {
+                calls += "tracks"
+                return trackRepository.getTracks()
+            }
+
+            override suspend fun getLikedTracks(): Result<List<Track>> {
+                calls += "liked"
+                return trackRepository.getLikedTracks()
+            }
+        }
+        val orderedPlaylists = object : com.ytmusic.remote.data.repository.MusicPlaylistRepository
+            by playlistRepository {
+            override suspend fun getPlaylists(): Result<List<Playlist>> {
+                calls += "playlists"
+                return playlistRepository.getPlaylists()
+            }
+        }
+        val controller = newController()
+        val viewModel = LibraryViewModel(orderedTracks, orderedPlaylists, controller)
+
+        viewModel.refresh()
+        runCurrent()
+
+        assertEquals(listOf("tracks", "liked", "playlists"), calls)
+        assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
@@ -491,6 +523,25 @@ class LibraryViewModelTest {
         assertEquals("Summer songs", state.playlists.first { it.playlistId == "PL1" }.description)
         assertEquals("Created \"Road Trip\"", state.message)
         assertNull(state.error)
+    }
+
+    @Test
+    fun `creating a playlist with an existing id keeps one entry per playlist id`() = runTest {
+        val existing = playlist("P1", "Original")
+        playlistRepository.playlists.add(existing)
+        playlistRepository.createPlaylistResult = { _, _ -> playlist("P1", "Duplicate") }
+        val viewModel = newViewModel(newController())
+        viewModel.refresh()
+        runCurrent()
+
+        viewModel.onCreatePlaylist("  Duplicate  ", null)
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("P1"), state.playlists.map { it.playlistId })
+        assertEquals("Original", state.playlists.single().title)
+        assertEquals("P1", state.createdPlaylistId)
+        assertEquals("Created \"Duplicate\"", state.message)
     }
 
     @Test
