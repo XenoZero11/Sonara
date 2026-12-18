@@ -3,6 +3,7 @@ package com.ytmusic.remote.fake
 import com.ytmusic.remote.domain.auth.AuthGateway
 import com.ytmusic.remote.domain.auth.AuthSession
 import com.ytmusic.remote.domain.auth.AuthUser
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Hand-rolled double for [AuthGateway] — the version catalog has no mocking
@@ -18,6 +19,11 @@ class FakeAuthGateway(
     var signUpResult: Result<AuthUser> = Result.success(AuthUser(userId = "u2", email = "c@d.com"))
     var signOutResult: Result<Unit> = Result.success(Unit)
 
+    // Optional hooks for `currentSession()`: a suspension gate to hold the call
+    // in flight and a throwable to simulate an unexpected failure.
+    var currentSessionGate: CompletableDeferred<Unit>? = null
+    var currentSessionThrowable: Throwable? = null
+
     var currentSessionCalls: Int = 0
         private set
     var signInCalls: Int = 0
@@ -29,6 +35,8 @@ class FakeAuthGateway(
 
     override suspend fun currentSession(): AuthSession? {
         currentSessionCalls++
+        currentSessionGate?.await()
+        currentSessionThrowable?.let { throw it }
         return session
     }
 

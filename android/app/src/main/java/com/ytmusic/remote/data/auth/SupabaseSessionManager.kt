@@ -10,13 +10,17 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [SessionManager] implementation on top of an [AuthGateway].
  *
  * Contract:
- *  - [initialize] is idempotent: `currentSession()` is called at most once,
- *    repeated calls are no-ops.
+ *  - [initialize] is idempotent and serialized: once an attempt succeeds,
+ *    `currentSession()` is called at most once and repeated/concurrent calls
+ *    are no-ops. A cancelled or failed attempt does not mark the manager as
+ *    initialized, so a later call retries.
  *  - [signIn] / [signUp] validate the email (trimmed, non-blank) and the
  *    password (at least 6 characters) *before* touching the gateway.
  *  - A successful sign in/up moves the state to [AuthState.SignedIn]; a failure
@@ -33,16 +37,22 @@ class SupabaseSessionManager @Inject constructor(
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     override val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
+    private val initMutex = Mutex()
+
+    @Volatile
     private var initialized = false
 
     override suspend fun initialize() {
         if (initialized) return
-        initialized = true
-        val session = authGateway.currentSession()
-        _authState.value = if (session == null) {
-            AuthState.SignedOut
-        } else {
-            AuthState.SignedIn(userId = session.userId, email = session.email)
+        initMutex.withLock {
+            if (initialized) return
+            val session = authGateway.currentSession()
+            _authState.value = if (session == null) {
+                AuthState.SignedOut
+            } else {
+                AuthState.SignedIn(userId = session.userId, email = session.email)
+            }
+            initialized = true
         }
     }
 

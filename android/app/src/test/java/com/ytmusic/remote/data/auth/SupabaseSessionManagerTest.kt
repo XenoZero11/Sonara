@@ -5,6 +5,10 @@ import com.ytmusic.remote.domain.auth.AuthSession
 import com.ytmusic.remote.domain.auth.AuthUser
 import com.ytmusic.remote.domain.auth.SessionManager
 import com.ytmusic.remote.fake.FakeAuthGateway
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +20,7 @@ import org.junit.Test
  * Unit tests for [SupabaseSessionManager] with a faked [FakeAuthGateway].
  * No real network access.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SupabaseSessionManagerTest {
 
     private val fake = FakeAuthGateway()
@@ -159,5 +164,63 @@ class SupabaseSessionManagerTest {
         // already SignedOut from initialize without session
         // then
         assertNull(manager.currentUserId())
+    }
+
+    @Test
+    fun `initialize cancelled during currentSession remains retryable`() = runTest {
+        // given
+        fake.session = AuthSession(userId = "u1", email = "a@b.com")
+        fake.currentSessionGate = CompletableDeferred()
+        // when
+        val first = launch { manager.initialize() }
+        runCurrent()
+        assertEquals(1, fake.currentSessionCalls)
+        first.cancel()
+        runCurrent()
+        // then: the cancelled attempt leaves state uninitialized/SignedOut
+        assertEquals(AuthState.SignedOut, manager.authState.value)
+        // and a subsequent call retries and applies the session
+        fake.currentSessionGate = null
+        manager.initialize()
+        assertEquals(2, fake.currentSessionCalls)
+        assertEquals(AuthState.SignedIn(userId = "u1", email = "a@b.com"), manager.authState.value)
+    }
+
+    @Test
+    fun `initialize failure during currentSession remains retryable`() = runTest {
+        // given
+        fake.session = AuthSession(userId = "u1", email = "a@b.com")
+        fake.currentSessionThrowable = IllegalStateException("storage failure")
+        // when
+        val failed = runCatching { manager.initialize() }
+        // then: the failure is not swallowed, state stays SignedOut
+        assertTrue(failed.isFailure)
+        assertEquals(AuthState.SignedOut, manager.authState.value)
+        // and a subsequent call retries and applies the session
+        fake.currentSessionThrowable = null
+        manager.initialize()
+        assertEquals(2, fake.currentSessionCalls)
+        assertEquals(AuthState.SignedIn(userId = "u1", email = "a@b.com"), manager.authState.value)
+    }
+
+    @Test
+    fun `initialize concurrent calls serialized currentSessionOnce`() = runTest {
+        // given
+        fake.session = AuthSession(userId = "u1", email = "a@b.com")
+        val gate = CompletableDeferred<Unit>()
+        fake.currentSessionGate = gate
+        // when
+        val first = launch { manager.initialize() }
+        val second = launch { manager.initialize() }
+        runCurrent()
+        // the second call waits behind the in-flight first call
+        assertEquals(1, fake.currentSessionCalls)
+        assertFalse(second.isCompleted)
+        gate.complete(Unit)
+        first.join()
+        second.join()
+        // then
+        assertEquals(1, fake.currentSessionCalls)
+        assertEquals(AuthState.SignedIn(userId = "u1", email = "a@b.com"), manager.authState.value)
     }
 }
