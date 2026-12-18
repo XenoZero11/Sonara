@@ -19,7 +19,7 @@ function iface(address: string, family: string | number, internal: boolean): Net
   } as NetworkInterfaceInfo;
 }
 
-function mount(interfaces: Interfaces, port = 8765) {
+function mount(interfaces: Interfaces, port = 8766) {
   const deps = { config: { ...loadConfig(), port } } as unknown as AppDeps;
   const app = express();
   app.use('/api/pairing', createPairingRouter(deps, { networkInterfaces: () => interfaces }));
@@ -37,7 +37,7 @@ describe('GET /api/pairing', () => {
     const res = await request(app).get('/api/pairing');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ serverUrls: ['http://192.168.1.50:8765', 'http://10.0.0.7:8765'] });
+    expect(res.body).toEqual({ serverUrls: ['http://192.168.1.50:8766', 'http://10.0.0.7:8766'] });
   });
 
   test('uses the configured port', async () => {
@@ -53,7 +53,7 @@ describe('GET /api/pairing', () => {
 
     const res = await request(app).get('/api/pairing');
 
-    expect(res.body.serverUrls).toEqual(['http://172.16.0.5:8765']);
+    expect(res.body.serverUrls).toEqual(['http://172.16.0.5:8766']);
   });
 
   test('returns an empty list when the machine has no LAN IPv4 address', async () => {

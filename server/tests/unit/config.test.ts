@@ -25,7 +25,7 @@ describe('loadConfig', () => {
     expect(cfg.logLevel).toBe('debug');
   });
 
-  test('falls back to the spec port 8765 when PORT is unset', () => {
-    expect(loadConfig().port).toBe(8765);
+  test('falls back to the Sonara default port 8766 when PORT is unset', () => {
+    expect(loadConfig().port).toBe(8766);
   });
 });

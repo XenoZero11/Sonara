@@ -53,7 +53,7 @@ class YTMusicApiTest {
         api = Retrofit.Builder()
             // A placeholder host, exactly like the production graph: every call
             // must be redirected to the paired server by ServerUrlInterceptor.
-            .baseUrl("http://10.255.255.1:8765/")
+            .baseUrl("http://10.255.255.1:8766/")
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()

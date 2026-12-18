@@ -6,7 +6,7 @@
 #     PairingScreen and QRCodeScanner compile into the app.
 #  2. `:app:testDebugUnitTest --tests 'com.ytmusic.remote.presentation.pairing.*'`
 #     runs the real tests:
-#       - PairingPayloadParserTest: `http://<ip>:8765/#room=ytm_xxxxxx` parses
+#       - PairingPayloadParserTest: `http://<ip>:8766/#room=ytm_xxxxxx` parses
 #         to origin + room; origin-only base URL; whitespace/extra fragment
 #         params tolerated; rooms the server would 1008-close are rejected;
 #         non-http URLs rejected; manual host/port/default-port rules and

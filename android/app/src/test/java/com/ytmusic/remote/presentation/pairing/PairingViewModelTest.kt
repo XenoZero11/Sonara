@@ -17,19 +17,19 @@ class PairingViewModelTest {
 
     @Test
     fun `qr parse extracts url and room then saves and connects`() {
-        vm.onQrScanned("http://192.168.1.50:8765/#room=ytm_abc123")
+        vm.onQrScanned("http://192.168.1.50:8766/#room=ytm_abc123")
 
-        assertEquals("http://192.168.1.50:8765", prefs.serverUrl)
+        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
         assertEquals("ytm_abc123", prefs.roomId)
-        assertEquals(listOf("http://192.168.1.50:8765" to "ytm_abc123"), socket.connectCalls)
+        assertEquals(listOf("http://192.168.1.50:8766" to "ytm_abc123"), socket.connectCalls)
         assertNull(vm.uiState.value.error)
-        assertEquals("http://192.168.1.50:8765", vm.uiState.value.serverInput)
+        assertEquals("http://192.168.1.50:8766", vm.uiState.value.serverInput)
         assertEquals("ytm_abc123", vm.uiState.value.roomInput)
     }
 
     @Test
     fun `invalid qr shows an error and changes nothing`() {
-        vm.onQrScanned("http://192.168.1.50:8765/#room=nope")
+        vm.onQrScanned("http://192.168.1.50:8766/#room=nope")
 
         assertEquals(PairingViewModel.INVALID_QR, vm.uiState.value.error)
         assertNull(prefs.serverUrl)
@@ -43,9 +43,9 @@ class PairingViewModelTest {
         vm.onRoomInputChange("ytm_abc123")
         vm.onConnectClick()
 
-        assertEquals("http://192.168.1.50:8765", prefs.serverUrl)
+        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
         assertEquals("ytm_abc123", prefs.roomId)
-        assertEquals(listOf("http://192.168.1.50:8765" to "ytm_abc123"), socket.connectCalls)
+        assertEquals(listOf("http://192.168.1.50:8766" to "ytm_abc123"), socket.connectCalls)
         assertNull(vm.uiState.value.error)
     }
 
@@ -74,10 +74,10 @@ class PairingViewModelTest {
     fun `saved pairing details prefill the form`() {
         val restored = PairingViewModel(
             FakePairingSocket(),
-            FakePreferencesManager(serverUrl = "http://10.0.0.2:8765", roomId = "ytm_abc123"),
+            FakePreferencesManager(serverUrl = "http://10.0.0.2:8766", roomId = "ytm_abc123"),
         )
 
-        assertEquals("http://10.0.0.2:8765", restored.uiState.value.serverInput)
+        assertEquals("http://10.0.0.2:8766", restored.uiState.value.serverInput)
         assertEquals("ytm_abc123", restored.uiState.value.roomInput)
     }
 
@@ -94,10 +94,10 @@ class PairingViewModelTest {
 
     @Test
     fun `a second scan replaces the previous pairing`() {
-        vm.onQrScanned("http://192.168.1.50:8765/#room=ytm_abc123")
-        vm.onQrScanned("http://192.168.1.60:8765/#room=ytm_zzz999")
+        vm.onQrScanned("http://192.168.1.50:8766/#room=ytm_abc123")
+        vm.onQrScanned("http://192.168.1.60:8766/#room=ytm_zzz999")
 
-        assertEquals("http://192.168.1.60:8765", prefs.serverUrl)
+        assertEquals("http://192.168.1.60:8766", prefs.serverUrl)
         assertEquals("ytm_zzz999", prefs.roomId)
         assertEquals(2, socket.connectCalls.size)
     }

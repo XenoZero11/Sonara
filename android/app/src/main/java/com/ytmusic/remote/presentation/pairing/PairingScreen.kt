@@ -92,7 +92,7 @@ fun PairingScreen(
                 value = uiState.serverInput,
                 onValueChange = viewModel::onServerInputChange,
                 label = { Text("Desktop address") },
-                placeholder = { Text("192.168.1.50:8765") },
+                placeholder = { Text("192.168.1.50:8766") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,

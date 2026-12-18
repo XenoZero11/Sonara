@@ -27,7 +27,7 @@ export interface YtMusicServerOptions {
  * The whole runtime, wired once and shared by `index.ts` and the tests.
  *
  * One HTTP server carries both REST and the `/ws/control` upgrade, so the
- * Android app and the extension only ever need one port (8765 by default).
+ * Android app and the extension only ever need one port (8766 by default).
  */
 export interface YtMusicServer {
   app: Express;

@@ -2,7 +2,7 @@
 importScripts('lib/translator.js');
 const T = globalThis.YtmTranslator;
 
-const DEFAULT_SERVER_URL = 'http://127.0.0.1:8765';
+const DEFAULT_SERVER_URL = 'http://127.0.0.1:8766';
 const CS_PORT_NAME = 'ytm-remote-cs';
 const KEEPALIVE_ALARM = 'ytm-keepalive';
 const KEEPALIVE_PERIOD_MIN = 0.5;

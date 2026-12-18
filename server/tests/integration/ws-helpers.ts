@@ -29,7 +29,7 @@ export interface WsHarness {
 
 /**
  * Binds a real HTTP server on port 0 and attaches the control server, the way
- * index.ts will. Port 0 keeps the suite away from a running dev server on 8765.
+ * index.ts will. Port 0 keeps the suite away from a running dev server on 8766.
  */
 export async function makeWsHarness(options: WsHarnessOptions = {}): Promise<WsHarness> {
   const config: Config = {

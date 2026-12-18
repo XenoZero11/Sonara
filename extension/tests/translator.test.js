@@ -100,15 +100,15 @@ test('buildCookieHeader joins name=value pairs and skips empty entries', () => {
 });
 
 test('buildPairingUrl builds the QR URL from server URL and room', () => {
-  assert.equal(T.buildPairingUrl('http://192.168.1.50:8765', 'ytm_abc123'), 'http://192.168.1.50:8765/#room=ytm_abc123');
-  assert.equal(T.buildPairingUrl('http://192.168.1.50:8765/', 'ytm_abc123'), 'http://192.168.1.50:8765/#room=ytm_abc123');
+  assert.equal(T.buildPairingUrl('http://192.168.1.50:8766', 'ytm_abc123'), 'http://192.168.1.50:8766/#room=ytm_abc123');
+  assert.equal(T.buildPairingUrl('http://192.168.1.50:8766/', 'ytm_abc123'), 'http://192.168.1.50:8766/#room=ytm_abc123');
   assert.equal(T.buildPairingUrl('', 'ytm_abc123'), null);
-  assert.equal(T.buildPairingUrl('http://192.168.1.50:8765', ''), null);
+  assert.equal(T.buildPairingUrl('http://192.168.1.50:8766', ''), null);
   assert.equal(T.buildPairingUrl(null, null), null);
 });
 
 test('wsUrlFor derives the extension WebSocket URL', () => {
-  assert.equal(T.wsUrlFor('http://127.0.0.1:8765', 'ytm_abc123'), 'ws://127.0.0.1:8765/ws/control?role=extension&roomId=ytm_abc123');
-  assert.equal(T.wsUrlFor('http://127.0.0.1:8765/', 'ytm_abc123'), 'ws://127.0.0.1:8765/ws/control?role=extension&roomId=ytm_abc123');
-  assert.equal(T.wsUrlFor('https://desk.local:8765', 'ytm_abc123'), 'wss://desk.local:8765/ws/control?role=extension&roomId=ytm_abc123');
+  assert.equal(T.wsUrlFor('http://127.0.0.1:8766', 'ytm_abc123'), 'ws://127.0.0.1:8766/ws/control?role=extension&roomId=ytm_abc123');
+  assert.equal(T.wsUrlFor('http://127.0.0.1:8766/', 'ytm_abc123'), 'ws://127.0.0.1:8766/ws/control?role=extension&roomId=ytm_abc123');
+  assert.equal(T.wsUrlFor('https://desk.local:8766', 'ytm_abc123'), 'wss://desk.local:8766/ws/control?role=extension&roomId=ytm_abc123');
 });

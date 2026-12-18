@@ -64,8 +64,8 @@ interface PingState {
 /**
  * The `/ws/control` endpoint: room bookkeeping, role validation, liveness.
  *
- * Runs in `noServer` mode so the same HTTP server on port 8765 carries REST and
- * WebSocket traffic (spec pins one port, `ws://<DESKTOP_IP>:8765/ws/control`).
+ * Runs in `noServer` mode so the same HTTP server on port 8766 carries REST and
+ * WebSocket traffic (spec pins one port, `ws://<DESKTOP_IP>:8766/ws/control`).
  */
 export class ControlServer {
   private readonly rooms = new Map<string, Room>();

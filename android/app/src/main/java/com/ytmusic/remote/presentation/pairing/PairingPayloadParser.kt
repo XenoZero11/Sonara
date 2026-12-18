@@ -11,14 +11,14 @@ data class PairingTarget(
 /**
  * Parses pairing links, from QR codes or typed by hand.
  *
- * Canonical QR payload (extension): `http://<ip>:8765/#room=ytm_xxxxxx`.
+ * Canonical QR payload (extension): `http://<ip>:8766/#room=ytm_xxxxxx`.
  * The server closes the socket with 1008 for any room other than
  * `ytm_[a-z0-9]{6}`, so validation happens here before anything is saved.
  */
 object PairingPayloadParser {
 
     private val ROOM_ID = Regex("^ytm_[a-z0-9]{6}$")
-    const val DEFAULT_PORT = 8765
+    const val DEFAULT_PORT = 8766
 
     fun isValidRoomId(value: String): Boolean = ROOM_ID.matches(value.trim())
 
@@ -39,7 +39,7 @@ object PairingPayloadParser {
     }
 
     /**
-     * Manual entry: a host/IP (`192.168.1.50`, `192.168.1.50:8765`), optionally
+     * Manual entry: a host/IP (`192.168.1.50`, `192.168.1.50:8766`), optionally
      * with scheme, and a room id. A bare host gets the server's default port.
      */
     fun parseManual(serverInput: String, roomInput: String): PairingTarget? {

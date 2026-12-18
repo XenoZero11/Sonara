@@ -39,7 +39,7 @@ class WebSocketManagerTest {
     private val factory = FakeWebSocketFactory()
     private val moshi = Moshi.Builder().build()
     private val prefs = FakePreferencesManager(
-        serverUrl = "http://192.168.1.50:8765",
+        serverUrl = "http://192.168.1.50:8766",
         roomId = "ytm_abc123",
     )
     private val sleeper = RecordingSleeper()
@@ -101,7 +101,7 @@ class WebSocketManagerTest {
         assertEquals(1, factory.sockets.size)
         val url = factory.sockets.single().request.url
         assertEquals("192.168.1.50", url.host)
-        assertEquals(8765, url.port)
+        assertEquals(8766, url.port)
         assertEquals("/ws/control", url.encodedPath)
         assertEquals("mobile", url.queryParameter("role"))
         assertEquals("ytm_abc123", url.queryParameter("roomId"))
@@ -143,14 +143,14 @@ class WebSocketManagerTest {
     fun `a ws base URL coerces to http so OkHttp accepts it`() = runTest {
         val manager = newManager()
 
-        manager.connect("ws://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("ws://192.168.1.50:8766", "ytm_abc123")
 
         val url = factory.sockets.single().request.url
         // The manager coerces ws:// → http:// so OkHttp's HttpUrl can parse it,
         // then buildRequest swaps the scheme back to ws:// for the Request.
         assertEquals("http", url.scheme)
         assertEquals("192.168.1.50", url.host)
-        assertEquals(8765, url.port)
+        assertEquals(8766, url.port)
         assertEquals("/ws/control", url.encodedPath)
         assertEquals("ytm_abc123", url.queryParameter("roomId"))
     }
@@ -430,8 +430,8 @@ class WebSocketManagerTest {
     fun `connecting twice with the same base and room while connecting keeps the first socket`() = runTest {
         val manager = newManager()
 
-        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
-        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("http://192.168.1.50:8766", "ytm_abc123")
+        manager.connect("http://192.168.1.50:8766", "ytm_abc123")
 
         assertEquals(1, factory.sockets.size)
         assertFalse(factory.sockets.single().closed)
@@ -454,10 +454,10 @@ class WebSocketManagerTest {
     @Test
     fun `connecting with ws scheme is idempotent against the normalized active pair`() = runTest {
         val manager = newManager()
-        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("http://192.168.1.50:8766", "ytm_abc123")
         factory.sockets.single().open()
 
-        manager.connect("ws://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("ws://192.168.1.50:8766", "ytm_abc123")
 
         assertEquals(1, factory.sockets.size)
         assertEquals(ConnectionState.Connected, manager.connectionStateFlow.value)
@@ -466,11 +466,11 @@ class WebSocketManagerTest {
     @Test
     fun `connecting with a different base or room replaces the socket`() = runTest {
         val manager = newManager()
-        manager.connect("http://192.168.1.50:8765", "ytm_abc123")
+        manager.connect("http://192.168.1.50:8766", "ytm_abc123")
         val first = factory.sockets.single()
         first.open()
 
-        manager.connect("http://192.168.1.60:8765", "ytm_abc123")
+        manager.connect("http://192.168.1.60:8766", "ytm_abc123")
 
         assertEquals(2, factory.sockets.size)
         assertTrue(first.closed)

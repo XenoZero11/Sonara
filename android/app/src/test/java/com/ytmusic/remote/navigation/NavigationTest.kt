@@ -64,11 +64,11 @@ class NavigationTest {
 
     @Test
     fun `auto connect only when both a server url and a room id were saved`() {
-        assertTrue(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", "ytm_abc123"))
+        assertTrue(AppNavigation.shouldAutoConnect("http://192.168.1.50:8766", "ytm_abc123"))
         assertFalse(AppNavigation.shouldAutoConnect(null, "ytm_abc123"))
-        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", null))
+        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8766", null))
         assertFalse(AppNavigation.shouldAutoConnect("  ", "ytm_abc123"))
-        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8765", ""))
+        assertFalse(AppNavigation.shouldAutoConnect("http://192.168.1.50:8766", ""))
     }
 
     @Test

@@ -25,7 +25,7 @@ object NetworkModule {
      * stored server URL. A literal host here would silently pin the app to
      * whatever machine the APK was built on.
      */
-    private const val PLACEHOLDER_BASE_URL = "http://localhost:8765/"
+    private const val PLACEHOLDER_BASE_URL = "http://localhost:8766/"
 
     /**
      * Moshi without `KotlinJsonAdapterFactory`: every DTO is `@JsonClass`

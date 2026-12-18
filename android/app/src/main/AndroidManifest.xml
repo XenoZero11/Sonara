@@ -22,7 +22,7 @@
         android:theme="@style/Theme.YTMusicRemote"
         android:usesCleartextTraffic="true">
         <!-- usesCleartextTraffic is intentional: the paired desktop server is
-             reached over plain HTTP/WS on an arbitrary LAN IP (http://<ip>:8765).
+             reached over plain HTTP/WS on an arbitrary LAN IP (http://<ip>:8766).
              Auth still travels as the paired session cookie; no public traffic. -->
 
         <activity

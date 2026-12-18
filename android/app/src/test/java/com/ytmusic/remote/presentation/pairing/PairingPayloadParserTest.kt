@@ -10,16 +10,16 @@ class PairingPayloadParserTest {
 
     @Test
     fun `canonical extension qr extracts base url and room`() {
-        val target = PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room=ytm_abc123")
+        val target = PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room=ytm_abc123")
 
-        assertEquals(PairingTarget("http://192.168.1.50:8765", "ytm_abc123"), target)
+        assertEquals(PairingTarget("http://192.168.1.50:8766", "ytm_abc123"), target)
     }
 
     @Test
     fun `qr with surrounding whitespace and extra fragment params still parses`() {
-        val target = PairingPayloadParser.parseQr("  http://10.0.0.7:8765/?source=qr#room=ytm_x9z0ab&foo=1 \n")
+        val target = PairingPayloadParser.parseQr("  http://10.0.0.7:8766/?source=qr#room=ytm_x9z0ab&foo=1 \n")
 
-        assertEquals(PairingTarget("http://10.0.0.7:8765", "ytm_x9z0ab"), target)
+        assertEquals(PairingTarget("http://10.0.0.7:8766", "ytm_x9z0ab"), target)
     }
 
     @Test
@@ -31,53 +31,53 @@ class PairingPayloadParserTest {
 
     @Test
     fun `qr without a room fragment is rejected`() {
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/"))
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room="))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/"))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room="))
     }
 
     @Test
     fun `qr with a room id the server would reject is rejected`() {
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room=ytm_abc12"))
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room=ytm_ABC123"))
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room=room123"))
-        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8765/#room=ytm_abc1234"))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room=ytm_abc12"))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room=ytm_ABC123"))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room=room123"))
+        assertNull(PairingPayloadParser.parseQr("http://192.168.1.50:8766/#room=ytm_abc1234"))
     }
 
     @Test
     fun `qr that is not an http url is rejected`() {
         assertNull(PairingPayloadParser.parseQr("not a url"))
-        assertNull(PairingPayloadParser.parseQr("ftp://192.168.1.50:8765/#room=ytm_abc123"))
+        assertNull(PairingPayloadParser.parseQr("ftp://192.168.1.50:8766/#room=ytm_abc123"))
         assertNull(PairingPayloadParser.parseQr(""))
     }
 
     @Test
     fun `manual ip with port keeps that port`() {
-        val target = PairingPayloadParser.parseManual("192.168.1.50:8765", "ytm_abc123")
+        val target = PairingPayloadParser.parseManual("192.168.1.50:8766", "ytm_abc123")
 
-        assertEquals(PairingTarget("http://192.168.1.50:8765", "ytm_abc123"), target)
+        assertEquals(PairingTarget("http://192.168.1.50:8766", "ytm_abc123"), target)
     }
 
     @Test
     fun `manual bare ip gets the default bridge port`() {
         val target = PairingPayloadParser.parseManual(" 192.168.1.50 ", " ytm_abc123 ")
 
-        assertEquals(PairingTarget("http://192.168.1.50:8765", "ytm_abc123"), target)
+        assertEquals(PairingTarget("http://192.168.1.50:8766", "ytm_abc123"), target)
     }
 
     @Test
     fun `manual full url keeps its scheme and trims the trailing slash`() {
         val httpsTarget = PairingPayloadParser.parseManual("https://music.example.test/", "ytm_abc123")
-        val slashTarget = PairingPayloadParser.parseManual("http://192.168.1.50:8765/", "ytm_abc123")
+        val slashTarget = PairingPayloadParser.parseManual("http://192.168.1.50:8766/", "ytm_abc123")
 
         assertEquals(PairingTarget("https://music.example.test", "ytm_abc123"), httpsTarget)
-        assertEquals(PairingTarget("http://192.168.1.50:8765", "ytm_abc123"), slashTarget)
+        assertEquals(PairingTarget("http://192.168.1.50:8766", "ytm_abc123"), slashTarget)
     }
 
     @Test
     fun `manual http url without a port still gets the bridge port`() {
         val target = PairingPayloadParser.parseManual("http://192.168.1.50", "ytm_abc123")
 
-        assertEquals(PairingTarget("http://192.168.1.50:8765", "ytm_abc123"), target)
+        assertEquals(PairingTarget("http://192.168.1.50:8766", "ytm_abc123"), target)
     }
 
     @Test

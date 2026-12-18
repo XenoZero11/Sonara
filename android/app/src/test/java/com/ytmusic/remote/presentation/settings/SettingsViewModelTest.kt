@@ -27,7 +27,7 @@ class SettingsViewModelTest {
     val mainRule = MainDispatcherRule()
 
     private val prefs = FakePreferencesManager(
-        serverUrl = "http://192.168.1.50:8765",
+        serverUrl = "http://192.168.1.50:8766",
         roomId = "ytm_abc123",
         cookie = "SID=secret",
     )
@@ -56,8 +56,8 @@ class SettingsViewModelTest {
 
         val vm = buildVm()
 
-        assertEquals("http://192.168.1.50:8765", vm.uiState.value.serverUrlInput)
-        assertEquals("http://192.168.1.50:8765", vm.uiState.value.savedServerUrl)
+        assertEquals("http://192.168.1.50:8766", vm.uiState.value.serverUrlInput)
+        assertEquals("http://192.168.1.50:8766", vm.uiState.value.savedServerUrl)
         assertEquals("ytm_abc123", vm.uiState.value.roomId)
         assertEquals("1.0.0", vm.uiState.value.appVersion)
         assertEquals(ConnectionState.Connected, vm.uiState.value.connectionState)
@@ -92,10 +92,10 @@ class SettingsViewModelTest {
         vm.onSaveServerUrl()
         advanceUntilIdle()
 
-        assertEquals("http://192.168.1.60:8765", prefs.serverUrl)
-        assertEquals("http://192.168.1.60:8765", vm.uiState.value.serverUrlInput)
-        assertEquals("http://192.168.1.60:8765", vm.uiState.value.savedServerUrl)
-        assertEquals(listOf("http://192.168.1.60:8765" to "ytm_abc123"), socket.connectCalls)
+        assertEquals("http://192.168.1.60:8766", prefs.serverUrl)
+        assertEquals("http://192.168.1.60:8766", vm.uiState.value.serverUrlInput)
+        assertEquals("http://192.168.1.60:8766", vm.uiState.value.savedServerUrl)
+        assertEquals(listOf("http://192.168.1.60:8766" to "ytm_abc123"), socket.connectCalls)
         assertNotNull(vm.uiState.value.message)
         assertNull(vm.uiState.value.error)
     }
@@ -124,7 +124,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SettingsViewModel.INVALID_SERVER_URL, vm.uiState.value.error)
-        assertEquals("http://192.168.1.50:8765", prefs.serverUrl)
+        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
         assertTrue(socket.connectCalls.isEmpty())
         assertNull(vm.uiState.value.message)
     }
@@ -139,7 +139,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SettingsViewModel.NOT_PAIRED, vm.uiState.value.error)
-        assertEquals("http://192.168.1.50:8765", prefs.serverUrl)
+        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
         assertTrue(socket.connectCalls.isEmpty())
     }
 

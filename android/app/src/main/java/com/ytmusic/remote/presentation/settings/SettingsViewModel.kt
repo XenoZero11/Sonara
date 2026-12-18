@@ -153,7 +153,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     companion object {
-        const val INVALID_SERVER_URL = "That doesn't look like a server address. Use something like 192.168.1.50 or http://host:8765."
+        const val INVALID_SERVER_URL = "That doesn't look like a server address. Use something like 192.168.1.50 or http://host:8766."
         const val NOT_PAIRED = "Pair with the desktop extension first — there is no room ID saved."
         const val SAVED_MESSAGE = "Server URL saved and reconnecting."
         const val CACHE_CLEARED_MESSAGE = "Cache cleared."

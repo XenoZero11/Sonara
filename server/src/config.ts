@@ -1,5 +1,5 @@
 export interface Config {
-  /** HTTP + WebSocket port. Spec pins 8765. */
+  /** HTTP + WebSocket port. Sonara defaults to 8766 so it can run beside the original ytmusic-remote server on 8765. */
   port: number;
   /** Python interpreter used to spawn the ytmusicapi bridge. On Windows this is `python`, never `python3`. */
   pythonPath: string;
@@ -21,7 +21,7 @@ function intFromEnv(name: string, fallback: number): number {
 
 export function loadConfig(): Config {
   return {
-    port: intFromEnv('PORT', 8765),
+    port: intFromEnv('PORT', 8766),
     pythonPath: process.env.PYTHON_PATH || 'python',
     cookieTtlMs: intFromEnv('COOKIE_TTL_MS', 3_600_000),
     wsPingIntervalMs: intFromEnv('WS_PING_INTERVAL_MS', 8_000),

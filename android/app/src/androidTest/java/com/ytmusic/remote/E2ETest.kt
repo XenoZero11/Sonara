@@ -51,8 +51,8 @@ class E2ETest {
     var mockWebServer = MockWebServer()
 
     // Canonical QR payload produced by the desktop extension's translator:
-    // http://<host>:8765/#room=ytm_xxxxxx
-    private val TEST_QR_PAYLOAD = "http://192.168.1.50:8765/#room=ytm_abc123"
+    // http://<host>:8766/#room=ytm_xxxxxx
+    private val TEST_QR_PAYLOAD = "http://192.168.1.50:8766/#room=ytm_abc123"
 
     @Test
     fun e2eFullScenarioCompilesAndMockServerRuns() {
@@ -100,7 +100,7 @@ class E2ETest {
         assertTrue("Expected roomId ytm_abc123 but got ${qrResult?.roomId}", qrResult?.roomId == "ytm_abc123")
         assertTrue(
             "Expected the pairing origin as baseUrl but got ${qrResult?.baseUrl}",
-            qrResult?.baseUrl == "http://192.168.1.50:8765",
+            qrResult?.baseUrl == "http://192.168.1.50:8766",
         )
 
         // ── 6. After autoConnect, the app is in its steady state ─────────────────
