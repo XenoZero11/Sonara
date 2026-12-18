@@ -10,7 +10,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.ytmusic.remote"
+        // Sonara is an independent copy: its own application id so installing it
+        // on the same emulator/device never replaces or clears the original app.
+        applicationId = "com.sonara.app"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
