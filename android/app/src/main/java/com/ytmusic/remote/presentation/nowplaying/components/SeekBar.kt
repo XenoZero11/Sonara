@@ -8,6 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 /** Seekable progress bar with elapsed / total labels. */
@@ -25,11 +29,23 @@ fun SeekBar(
     } else {
         0f
     }
+    // A tap fires onValueChange and onValueChangeFinished in the same input
+    // event, before the ViewModel's pending scrub position has recomposed this
+    // component. Remember the latest slider value locally so the finished
+    // callback reports what the user picked, not the previous `positionMs`.
+    var pendingProgress by remember { mutableStateOf<Float?>(null) }
     Column(modifier = modifier) {
         Slider(
-            value = progress,
-            onValueChange = { value -> onSeek((value * durationMs).toLong()) },
-            onValueChangeFinished = { onSeekFinished(positionMs) },
+            value = pendingProgress ?: progress,
+            onValueChange = { value ->
+                pendingProgress = value
+                onSeek((value * durationMs).toLong())
+            },
+            onValueChangeFinished = {
+                val chosen = pendingProgress ?: progress
+                pendingProgress = null
+                onSeekFinished((chosen * durationMs).toLong())
+            },
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         )

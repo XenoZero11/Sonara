@@ -291,4 +291,29 @@ class YTMusicApiTest {
             assertEquals("RATE_LIMITED", e.code)
         }
     }
+
+    @Test
+    fun `websocket upgrade 101 is passed through, not turned into an error`() {
+        server.enqueue(
+            MockResponse()
+                .setStatus("HTTP/1.1 101 Switching Protocols")
+                .setHeader("Upgrade", "websocket")
+                .setHeader("Connection", "Upgrade"),
+        )
+        val moshi = Moshi.Builder().build()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(ServerUrlInterceptor(prefs))
+            .addInterceptor(AuthInterceptor(prefs))
+            .addInterceptor(ErrorInterceptor(moshi))
+            .build()
+        val request = okhttp3.Request.Builder()
+            .url(server.url("/ws/control?role=mobile&roomId=ytm_abc123"))
+            .header("Upgrade", "websocket")
+            .header("Connection", "Upgrade")
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            assertEquals(101, response.code)
+        }
+    }
 }

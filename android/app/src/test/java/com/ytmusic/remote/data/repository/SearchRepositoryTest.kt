@@ -117,6 +117,27 @@ class SearchRepositoryTest {
     }
 
     @Test
+    fun `a failed artists search never replays cached songs under the artists chip`() = runTest {
+        trackDao.insert(
+            Track("cached1", "Never Gonna Cry Again", "Someone", null, 1_000).toEntity(),
+        )
+        api.failure = IOException("Connection refused")
+
+        val result = repo.search("cry", filter = "artists")
+
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `results of a non-song filter are not written into the song cache`() = runTest {
+        api.searchResponse = SearchResponse(results = listOf(rick))
+
+        repo.search("test", filter = "videos")
+
+        assertTrue(trackDao.rows.isEmpty())
+    }
+
+    @Test
     fun `search reports the failure when neither the server nor the cache has an answer`() = runTest {
         api.failure = IOException("Connection refused")
 

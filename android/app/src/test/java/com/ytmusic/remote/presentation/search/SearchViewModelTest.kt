@@ -174,6 +174,30 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a failed artists search surfaces an error instead of cached songs`() {
+        api.searchResponse = searchResponse("good")
+        vm.onQueryChange("good")
+        advanceDebounce()
+
+        api.failure = IOException("Connection refused")
+        vm.onFilterChange(SearchFilter.ARTISTS)
+        advanceDebounce()
+
+        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
+        assertTrue(vm.uiState.value.results.isEmpty())
+    }
+
+    @Test
+    fun `duplicate hits on page one are collapsed before they reach the list`() {
+        api.searchResponse = searchResponse("dup", "dup", "other")
+
+        vm.onQueryChange("dup")
+        advanceDebounce()
+
+        assertEquals(listOf("dup", "other"), vm.uiState.value.results.map { it.videoId })
+    }
+
+    @Test
     fun `an explicitly submitted search is recorded in history`() {
         api.searchResponse = searchResponse("a")
 

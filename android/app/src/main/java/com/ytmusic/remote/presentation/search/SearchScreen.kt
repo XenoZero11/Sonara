@@ -61,6 +61,12 @@ fun SearchScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // A new query or chip is a new result list: keep the old scroll offset and
+    // the user lands in the middle of it (the LazyColumn only knows indices).
+    LaunchedEffect(state.query, state.filter) {
+        listState.scrollToItem(0)
+    }
+
     LaunchedEffect(listState) {
         snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1

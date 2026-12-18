@@ -255,7 +255,9 @@ class SearchViewModel @Inject constructor(
             onSuccess = { tracks ->
                 _uiState.update { state ->
                     val merged = if (reset) {
-                        tracks
+                        // YT Music repeats entries inside a page; the list keys
+                        // rows by videoId, so a duplicate would crash Compose.
+                        tracks.distinctBy { it.videoId }
                     } else {
                         (state.results + tracks).distinctBy { it.videoId }
                     }

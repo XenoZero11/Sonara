@@ -50,9 +50,9 @@ class E2ETest {
     @get:Rule
     var mockWebServer = MockWebServer()
 
-    // QR payload matching the desktop extension's current format:
-    // https://bleachedhuman.github.io/ytmusic-remote/#room=ytm_xxxxxx
-    private val TEST_QR_PAYLOAD = "https://bleachedhuman.github.io/ytmusic-remote/#room=ytm_abc123"
+    // Canonical QR payload produced by the desktop extension's translator:
+    // http://<host>:8765/#room=ytm_xxxxxx
+    private val TEST_QR_PAYLOAD = "http://192.168.1.50:8765/#room=ytm_abc123"
 
     @Test
     fun e2eFullScenarioCompilesAndMockServerRuns() {
@@ -99,8 +99,8 @@ class E2ETest {
         assertNotNull("parseQr returned null for a well-formed QR payload", qrResult)
         assertTrue("Expected roomId ytm_abc123 but got ${qrResult?.roomId}", qrResult?.roomId == "ytm_abc123")
         assertTrue(
-            "Expected the GitHub Pages baseUrl but got ${qrResult?.baseUrl}",
-            qrResult?.baseUrl == "https://bleachedhuman.github.io/ytmusic-remote",
+            "Expected the pairing origin as baseUrl but got ${qrResult?.baseUrl}",
+            qrResult?.baseUrl == "http://192.168.1.50:8765",
         )
 
         // ── 6. After autoConnect, the app is in its steady state ─────────────────
@@ -153,7 +153,9 @@ class E2ETest {
     private fun seedPairingPrefs() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val prefs = SharedPreferencesManager(ctx)
-        prefs.saveServerUrl("https://bleachedhuman.github.io/ytmusic-remote")
+        // Point the app at the local MockWebServer so the autoConnect path never
+        // leaves the device (no real network, no stale production origin).
+        prefs.saveServerUrl(mockWebServer.url("/").toString().trimEnd('/'))
         prefs.roomId = "ytm_abc123"
     }
 

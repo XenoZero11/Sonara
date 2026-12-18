@@ -29,7 +29,11 @@ class ErrorInterceptor @Inject constructor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        if (response.isSuccessful) return response
+        // 101 Switching Protocols is the success reply to a WebSocket upgrade,
+        // not an error: OkHttp's isSuccessful only covers 200..299. Rejecting
+        // it here turned every control-socket handshake into a failure while
+        // the server kept its half-open socket until the pong timeout.
+        if (response.code == 101 || response.isSuccessful) return response
 
         val status = response.code
         val body = runCatching { response.peekBody(MAX_ERROR_BODY_BYTES).string() }.getOrNull()

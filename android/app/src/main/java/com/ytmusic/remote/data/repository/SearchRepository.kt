@@ -40,16 +40,26 @@ class SearchRepository @Inject constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
 
+        // The track cache powers the offline fallback for *song* searches only.
+        // Other filters return entities (artists, albums, playlists) or a
+        // different ranking (videos) that the flat track table cannot tell
+        // apart from songs, so replaying cached rows under those chips used to
+        // show a list of songs as if it were the answer to "Artists".
+        val cacheable = filter == "songs"
+
         return try {
             val response = api.search(trimmed, filter, limit, page)
             val tracks = response.results.orEmpty().map { it.toTrack() }
-            trackDao.insertAll(tracks.map { it.toEntity() })
+            if (cacheable) {
+                trackDao.insertAll(tracks.map { it.toEntity() })
+            }
             Result.success(tracks)
         } catch (e: Exception) {
             // The cache is a single flat table with no notion of pages, so it
             // can only stand in for page 1. Replaying page-1 rows as page 2
             // would duplicate results on screen.
             if (page > 1) return Result.failure(e)
+            if (!cacheable) return Result.failure(e)
             val cached = trackDao.searchByTitle(trimmed, limit)
             if (cached.isEmpty()) {
                 Result.failure(e)
