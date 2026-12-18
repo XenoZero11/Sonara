@@ -8,12 +8,9 @@ import org.junit.Test
 /**
  * Unit tests for [SupabaseClientProvider].
  *
- * TDD: test dibuat terlebih dahulu agar implementasi memenuhi kontrak:
- * - Konfigurasi kosong → `client()` failure dengan pesan menyebut
- *   `SUPABASE_URL`/`SUPABASE_ANON_KEY`, tidak melempar.
- * - Config terisi → hanya cek `isConfigured` (client tidak dibuat di test,
- *   karena tidak ada jaringan).
- * - `buildConfigField` kosong tidak membuat provider crash saat dibuat.
+ * - Empty config -> `client()` failure naming both missing fields, without throwing.
+ * - Configured config -> only checks `isConfigured` (no real client creation in unit tests, no network).
+ * - Provider creation from BuildConfig never crashes, even when config is unconfigured.
  */
 class SupabaseClientProviderTest {
 
@@ -52,21 +49,23 @@ class SupabaseClientProviderTest {
     }
 
     @Test
-    fun `fromBuildConfig does not crash provider creation`() {
-        // given: BuildConfig values may be empty (local.properties absent)
+    fun `provider from unconfigured BuildConfig does not crash`() {
+        // given: local.properties absent → fromBuildConfig() returns unconfigured
         val config = SupabaseConfig.fromBuildConfig()
 
         // when: provider is created
         val provider = SupabaseClientProvider(config)
 
-        // then: creation must not throw; only call client() when unconfigured
-        assertNotNull("Provider must be creatable with any BuildConfig content", provider)
-        if (!config.isConfigured) {
-            val result = provider.client()
-            assertTrue(
-                "Expected failure when config is not configured",
-                result.isFailure
-            )
-        }
+        // then: creation must not throw; client() mirrors isConfigured (failure when unconfigured)
+        assertFalse("Expected unconfigured BuildConfig (local.properties absent)", config.isConfigured)
+        val result = provider.client()
+        assertFalse(
+            "client() must fail when BuildConfig is unconfigured",
+            result.isSuccess
+        )
+        assertTrue(
+            "failure message must name SUPABASE_URL",
+            (result.exceptionOrNull()?.message ?: "").contains("SUPABASE_URL")
+        )
     }
 }

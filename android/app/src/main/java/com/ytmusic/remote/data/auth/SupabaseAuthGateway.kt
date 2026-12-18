@@ -5,10 +5,12 @@ import com.ytmusic.remote.data.supabase.safeSupabaseCall
 import com.ytmusic.remote.domain.auth.AuthGateway
 import com.ytmusic.remote.domain.auth.AuthSession
 import com.ytmusic.remote.domain.auth.AuthUser
+import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * [AuthGateway] backed by a real Supabase Auth client.
@@ -21,6 +23,7 @@ import javax.inject.Inject
  * propagates out of [safeSupabaseCall]; all other exceptions are wrapped in
  * [Result.failure] with a displayable message.
  */
+@Singleton
 class SupabaseAuthGateway @Inject constructor(
     private val clientProvider: SupabaseClientProvider,
 ) : AuthGateway {
@@ -35,13 +38,8 @@ class SupabaseAuthGateway @Inject constructor(
      *   returned, never crashing the auth state machine.
      */
     override suspend fun currentSession(): AuthSession? {
-        val clientResult = clientProvider.client()
-        if (clientResult.isFailure) return null
-
-        val client = clientResult.getOrNull()
-            ?: return null
-
         return try {
+            val client = clientProvider.client().getOrNull() ?: return null
             client.auth.awaitInitialization()
             val user = client.auth.currentSessionOrNull()?.user
             if (user != null) {
@@ -69,11 +67,7 @@ class SupabaseAuthGateway @Inject constructor(
      */
     override suspend fun signUp(email: String, password: String): Result<AuthUser> {
         return safeSupabaseCall {
-            val client = clientProvider.client().getOrNull()
-                ?: throw IllegalStateException(
-                    "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY " +
-                        "to android/local.properties."
-                )
+            val client = requireClient()
 
             val userInfo = client.auth.signUpWith(Email) {
                 this.email = email
@@ -100,11 +94,7 @@ class SupabaseAuthGateway @Inject constructor(
      */
     override suspend fun signIn(email: String, password: String): Result<AuthUser> {
         return safeSupabaseCall {
-            val client = clientProvider.client().getOrNull()
-                ?: throw IllegalStateException(
-                    "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY " +
-                        "to android/local.properties."
-                )
+            val client = requireClient()
 
             client.auth.signInWith(Email) {
                 this.email = email
@@ -124,7 +114,7 @@ class SupabaseAuthGateway @Inject constructor(
      * Signs the user out of the current Supabase session.
      *
      * If Supabase is not configured, returns [Result.success] so the user can
-     * still exit the local SignedIn state (per plan self-review).
+     * still exit the local SignedIn state.
      */
     override suspend fun signOut(): Result<Unit> {
         val client = clientProvider.client().getOrNull()
@@ -134,4 +124,13 @@ class SupabaseAuthGateway @Inject constructor(
             client.auth.signOut()
         }
     }
+
+    /**
+     * Returns the Supabase client, rethrowing the provider's own failure so
+     * the "not configured" / malformed-config message has a single source of
+     * truth in [SupabaseClientProvider]. The exception is caught by
+     * [safeSupabaseCall] and turned into a [Result.failure].
+     */
+    private fun requireClient(): SupabaseClient =
+        clientProvider.client().getOrElse { throw it }
 }
