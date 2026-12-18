@@ -12,6 +12,7 @@ import com.ytmusic.remote.data.AppInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlin.random.Random
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -45,4 +46,9 @@ object AppModule {
     fun provideApplicationScope(
         @IoDispatcher dispatcher: CoroutineDispatcher,
     ): CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    /** Shuffle randomness for [com.ytmusic.remote.playback.PlayerController]. */
+    @Provides
+    @Singleton
+    fun provideRandom(): Random = Random.Default
 }

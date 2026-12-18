@@ -36,9 +36,10 @@ interface AudioFocusHandle {
  * Owns audio focus for local playback.
  *
  * Requests `AUDIOFOCUS_GAIN`. Permanent and transient loss raise
- * [pauseRequests] (the service pauses the local player and tells the desktop to
- * pause); `CAN_DUCK` raises [isDucked] so the service can lower the volume
- * without stopping playback, and `GAIN` restores it.
+ * [pauseRequests] (the local playback owner, `PlayerController`, pauses the
+ * player and tells the desktop to pause); `CAN_DUCK` raises [isDucked] so
+ * `PlayerController` can lower the volume without stopping playback, and
+ * `GAIN` restores it. Owned by the playback controller, not the service.
  */
 @Singleton
 class AudioFocusManager @Inject constructor(

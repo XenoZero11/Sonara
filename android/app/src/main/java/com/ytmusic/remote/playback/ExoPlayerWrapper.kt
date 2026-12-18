@@ -1,6 +1,7 @@
 package com.ytmusic.remote.playback
 
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -35,6 +36,9 @@ interface PlaybackEngine {
     fun seekTo(positionMs: Long)
     fun setVolume(volume: Float)
     fun release()
+    fun currentPositionMs(): Long
+    fun durationMs(): Long
+    fun stop()
 }
 
 /**
@@ -70,6 +74,16 @@ class ExoPlayerWrapper(private val engine: PlaybackEngine) {
     fun seekTo(positionMs: Long) = engine.seekTo(positionMs.coerceAtLeast(0L))
 
     fun setVolume(volume: Float) = engine.setVolume(volume.coerceIn(0f, 1f))
+
+    fun currentPositionMs(): Long = engine.currentPositionMs()
+
+    fun durationMs(): Long = engine.durationMs()
+
+    fun stop() {
+        engine.stop()
+        currentSource = null
+        _playbackState.value = PlaybackState.IDLE
+    }
 
     fun release() {
         engine.release()
@@ -109,7 +123,7 @@ class ExoPlayerEngine(
 
     override fun prepareAndPlay(source: StreamSource) {
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(source.userAgent)
+            .setUserAgent(source.userAgent ?: "Sonara/1.0")
             .setAllowCrossProtocolRedirects(true)
         val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
         val mediaSource = DefaultMediaSourceFactory(context)
@@ -144,6 +158,15 @@ class ExoPlayerEngine(
 
     override fun setVolume(volume: Float) {
         player.volume = volume
+    }
+
+    override fun currentPositionMs(): Long = player.currentPosition.coerceAtLeast(0L)
+
+    override fun durationMs(): Long =
+        player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+
+    override fun stop() {
+        player.stop()
     }
 
     override fun release() {

@@ -19,6 +19,18 @@ class FakeTrackRepository(
     var searchResults: List<Track>? = null
     var signedAudioUrl: String = "https://storage.test/audio/fake.mp3"
 
+    /**
+     * Per-track signed URL results; when a track has an entry here it wins
+     * over [getSignedAudioUrlFailure] and [signedAudioUrl].
+     */
+    val signedUrlResults: MutableMap<String, Result<String>> = mutableMapOf()
+
+    /**
+     * Per-track suspension gates: when a track has an entry here,
+     * [getSignedAudioUrl] suspends on it and returns its awaited result.
+     */
+    val signedUrlGates: MutableMap<String, CompletableDeferred<Result<String>>> = mutableMapOf()
+
     var getTracksFailure: Throwable? = null
     var searchTracksFailure: Throwable? = null
     var uploadTrackFailure: Throwable? = null
@@ -88,6 +100,8 @@ class FakeTrackRepository(
 
     override suspend fun getSignedAudioUrl(track: Track): Result<String> {
         getSignedAudioUrlCalls += track
+        signedUrlGates[track.videoId]?.let { return it.await() }
+        signedUrlResults[track.videoId]?.let { return it }
         getSignedAudioUrlFailure?.let { return Result.failure(it) }
         return Result.success(signedAudioUrl)
     }
