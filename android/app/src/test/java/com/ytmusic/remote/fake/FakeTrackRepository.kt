@@ -3,6 +3,7 @@ package com.ytmusic.remote.fake
 import com.ytmusic.remote.data.model.Track
 import com.ytmusic.remote.data.model.UploadTrackInput
 import com.ytmusic.remote.data.repository.TrackRepository
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * In-memory [TrackRepository] double with failure injection and recorded calls.
@@ -25,6 +26,9 @@ class FakeTrackRepository(
     var getSignedAudioUrlFailure: Throwable? = null
     var getLikedTracksFailure: Throwable? = null
     var setLikedFailure: Throwable? = null
+
+    /** When set, [uploadTrack] suspends on this gate before returning a result. */
+    var uploadTrackGate: CompletableDeferred<Unit>? = null
 
     var getTracksCallCount: Int = 0
         private set
@@ -58,6 +62,7 @@ class FakeTrackRepository(
 
     override suspend fun uploadTrack(input: UploadTrackInput): Result<Track> {
         uploadTrackCalls += input
+        uploadTrackGate?.await()
         uploadTrackFailure?.let { return Result.failure(it) }
         val id = "fake-track-${tracks.size + 1}"
         val track = Track(
