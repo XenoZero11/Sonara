@@ -63,8 +63,8 @@ data class NotificationContent(
                 null
             }
             return NotificationContent(
-                title = track?.title ?: "Nothing playing",
-                artist = track?.artist ?: "YT Music Remote",
+                title = track?.title?.takeIf { it.isNotBlank() } ?: "Nothing playing",
+                artist = track?.artist?.takeIf { it.isNotBlank() } ?: "Sonara",
                 isPlaying = state.isPlaying,
                 actions = ACTIONS,
                 progress = progress,
@@ -79,7 +79,7 @@ data class NotificationContent(
  *
  * Actions target [PlaybackService] explicitly (prev / play-pause / next), so a
  * tap works even when the app's task is gone; the service turns each action
- * into the matching control-socket command.
+ * into the matching [PlayerController] call.
  */
 @Singleton
 class NotificationManager @Inject constructor(

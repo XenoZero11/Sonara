@@ -72,10 +72,30 @@ class NotificationManagerTest {
         val content = NotificationContent.from(PlaybackSnapshot(track = null))
 
         assertEquals("Nothing playing", content.title)
-        assertEquals("YT Music Remote", content.artist)
+        assertEquals("Sonara", content.artist)
         assertFalse(content.isPlaying)
         assertNull(content.progress)
         assertNull(content.artworkUrl)
+    }
+
+    @Test
+    fun `a blank track title falls back to Nothing playing`() {
+        val content = NotificationContent.from(
+            PlaybackSnapshot(track = track.copy(title = "  ")),
+        )
+
+        assertEquals("Nothing playing", content.title)
+        assertEquals("Rick Astley", content.artist)
+    }
+
+    @Test
+    fun `a blank track artist falls back to Sonara`() {
+        val content = NotificationContent.from(
+            PlaybackSnapshot(track = track.copy(artist = "")),
+        )
+
+        assertEquals("Never Gonna Give You Up", content.title)
+        assertEquals("Sonara", content.artist)
     }
 
     @Test

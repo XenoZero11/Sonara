@@ -24,7 +24,7 @@ import javax.inject.Singleton
  *
  * [com.ytmusic.remote.playback.MediaSessionManager] and
  * [com.ytmusic.remote.playback.NotificationManager] use `@Inject` constructors;
- * they resolve automatically once the transport and bridge below are bound.
+ * they resolve automatically once the bridge below is bound.
  */
 @Module
 @InstallIn(SingletonComponent::class)

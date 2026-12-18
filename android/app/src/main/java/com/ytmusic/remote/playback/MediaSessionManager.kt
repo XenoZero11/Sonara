@@ -10,10 +10,11 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.ytmusic.remote.data.model.PlaybackCommand
-import com.ytmusic.remote.domain.PlaybackTransport
+import com.ytmusic.remote.di.ApplicationScope
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Rating vocabulary a lock-screen / notification controller can send us. */
 enum class SessionRating {
@@ -50,48 +51,48 @@ interface MediaSessionBridge {
 }
 
 /**
- * Translates media-session controls into control-socket commands.
+ * Translates media-session controls into actions on the local
+ * [PlayerController].
  *
- * Depends on [PlaybackTransport] rather than `WebSocketManager` directly (the
- * transport is bound to `WebSocketManager` in Hilt) so the mapping stays
- * testable without OkHttp. A rating needs the current track: the bridge reads
- * the player's current media id, and no id means nothing is sent.
+ * A rating applies to the controller's current track via
+ * [PlayerController.setLiked]; with no track loaded the controller fails
+ * harmlessly and nothing is persisted.
  */
 @Singleton
 class MediaSessionManager @Inject constructor(
-    private val transport: PlaybackTransport,
+    private val controller: PlayerController,
     private val bridge: MediaSessionBridge,
+    @param:ApplicationScope private val scope: CoroutineScope,
 ) {
 
     init {
         bridge.setCallback(object : MediaSessionCallback {
             override fun onPlay() {
-                transport.send(PlaybackCommand.Play)
+                scope.launch { controller.resume() }
             }
 
             override fun onPause() {
-                transport.send(PlaybackCommand.Pause)
+                scope.launch { controller.pause() }
             }
 
             override fun onSeekTo(positionMs: Long) {
-                transport.send(PlaybackCommand.Seek(positionMs.coerceAtLeast(0L)))
+                controller.seekTo(positionMs.coerceAtLeast(0L))
             }
 
             override fun onSkipToNext() {
-                transport.send(PlaybackCommand.Next)
+                scope.launch { controller.next() }
             }
 
             override fun onSkipToPrevious() {
-                transport.send(PlaybackCommand.Previous)
+                scope.launch { controller.previous() }
             }
 
             override fun onSetRating(rating: SessionRating) {
-                val videoId = bridge.currentMediaId() ?: return
                 when (rating) {
                     SessionRating.THUMB_UP, SessionRating.HEART ->
-                        transport.send(PlaybackCommand.Like(videoId))
+                        scope.launch { controller.setLiked(true) }
                     SessionRating.THUMB_DOWN ->
-                        transport.send(PlaybackCommand.Dislike(videoId))
+                        scope.launch { controller.setLiked(false) }
                 }
             }
         })
@@ -109,9 +110,9 @@ class MediaSessionManager @Inject constructor(
  * Player commands arriving from a controller (lock screen, notification,
  * Bluetooth) are intercepted by a [ForwardingPlayer] and forwarded to the
  * manager; the [ForwardingPlayer] overrides play/pause/seek/next/previous to
- * only send the remote command via transport and never call `super` on the
- * local player. The local ExoPlayer is driven exclusively by the mirrored
- * desktop STATE (see `PlaybackService`), which prevents local/remote desync.
+ * only invoke the callback and never call `super` on the local player. The
+ * callback drives [PlayerController] → [ExoPlayerWrapper] → the same
+ * ExoPlayer, so local playback stays in one place.
  */
 class Media3SessionBridge(
     context: Context,
@@ -122,32 +123,31 @@ class Media3SessionBridge(
 
     private val forwardingPlayer = object : ForwardingPlayer(player) {
         override fun play() {
-            // Send remote command and let STATE mirror drive the local player.
-            // Do NOT call super.play() — that would start a local playback that
-            // could diverge from the desktop's state.
+            // Local controller bridge: delegate to PlayerController through the
+            // callback. Do NOT call super.play() — the controller decides when
+            // the local player starts.
             callback?.onPlay()
         }
 
         override fun pause() {
-            // Send remote command and let STATE mirror drive the local player.
-            // Do NOT call super.pause() — that would stop a local playback that
-            // could diverge from the desktop's state.
+            // Local controller bridge: delegate to PlayerController through the
+            // callback. Do NOT call super.pause().
             callback?.onPause()
         }
 
         override fun seekTo(positionMs: Long) {
-            // Remote-only: the mirrored desktop STATE drives the local player
-            // position; calling super.seekTo would move local audio eagerly.
+            // Local controller bridge: PlayerController.seekTo drives the
+            // local player position; calling super.seekTo would move it twice.
             callback?.onSeekTo(positionMs)
         }
 
         override fun seekToNext() {
-            // Remote-only; do not call super.seekToNext on the local player.
+            // Local controller bridge; do not call super.seekToNext directly.
             callback?.onSkipToNext()
         }
 
         override fun seekToPrevious() {
-            // Remote-only; do not call super.seekToPrevious on the local player.
+            // Local controller bridge; do not call super.seekToPrevious directly.
             callback?.onSkipToPrevious()
         }
     }
