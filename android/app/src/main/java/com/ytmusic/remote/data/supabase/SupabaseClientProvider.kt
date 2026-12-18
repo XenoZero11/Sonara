@@ -52,35 +52,40 @@ class SupabaseClientProvider @Inject constructor(
 
         cachedClient?.let { return Result.success(it) }
 
-        synchronized(this) {
-            cachedClient?.let { return@synchronized Result.success(it) }
-            return@synchronized runCatching {
-                val client = createSupabaseClient(config.url, config.anonKey) {
-                    // The HTTP engine is Ktor OkHttp: supabase-kt for Android picks
-                    // the available engine, and `ktor-client-okhttp` is on the
-                    // classpath.
-                    install(Auth)
-                    install(Postgrest)
-                    install(Storage)
-                }
-                cachedClient = client
-                client
-            }.fold(
-                onSuccess = { Result.success(it) },
-                onFailure = {
-                    Result.failure(
-                        IllegalStateException(
-                            "Supabase client creation failed. Check SUPABASE_URL and " +
-                                "SUPABASE_ANON_KEY in android/local.properties.",
-                            it,
+        // `synchronized` is not inline, so any `return` inside its lambda returns
+        // only from that lambda. We therefore make the block's value be the
+        // client result itself and return it directly from client() — no
+        // fallthrough path that could override a success.
+        return synchronized(this) {
+            // Fast-path: another thread created the client while we waited.
+            val existing = cachedClient
+            if (existing != null) {
+                Result.success(existing)
+            } else {
+                runCatching {
+                    val client = createSupabaseClient(config.url, config.anonKey) {
+                        // The HTTP engine is Ktor OkHttp: supabase-kt for Android
+                        // picks the available engine, and `ktor-client-okhttp`
+                        // is on the classpath.
+                        install(Auth)
+                        install(Postgrest)
+                        install(Storage)
+                    }
+                    cachedClient = client
+                    client
+                }.fold(
+                    onSuccess = { Result.success(it) },
+                    onFailure = {
+                        Result.failure(
+                            IllegalStateException(
+                                "Supabase client creation failed. Check SUPABASE_URL and " +
+                                    "SUPABASE_ANON_KEY in android/local.properties.",
+                                it,
+                            )
                         )
-                    )
-                },
-            )
+                    },
+                )
+            }
         }
-
-        // Unreachable: when isConfigured, the synchronized block above always
-        // returns (either the cached client, a success, or a creation failure).
-        return Result.failure(IllegalStateException("Supabase client creation failed"))
     }
 }
