@@ -397,6 +397,19 @@ class PlayerControllerCoreTest {
     }
 
     @Test
+    fun `focus loss emitted before the dispatcher runs still pauses playback`() = runTest {
+        val controller = newController()
+        controller.playTrack(track("A"))
+        assertTrue(controller.state.value.isPlaying)
+
+        focusHandle.emit(AudioFocusEvent.LOSS_TRANSIENT)
+        runCurrent()
+
+        assertFalse(controller.state.value.isPlaying)
+        assertEquals(1, engine.pauseCalls)
+    }
+
+    @Test
     fun `duck lowers volume to a fifth and gain restores it`() = runTest {
         val controller = newController()
         runCurrent()

@@ -12,6 +12,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +42,10 @@ class PlayerController @Inject constructor(
     private var generation: Long = 0L
 
     init {
-        scope.launch {
+        // UNDISPATCHED subscribes synchronously: a focus loss arriving before
+        // the application-scope dispatcher runs must not be dropped by the
+        // replayless pauseRequests SharedFlow.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             audioFocus.pauseRequests.collect { pause() }
         }
         scope.launch {
