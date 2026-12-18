@@ -10,6 +10,10 @@ package com.ytmusic.remote.data.model
  *
  * [setVideoId] identifies the row *within a playlist*, so it is only set for
  * tracks that came from a playlist and is what the reorder/remove calls need.
+ *
+ * [audioPath] and [coverPath] point at files in the app's private storage
+ * (Supabase Storage object paths for user-uploaded tracks). They default to
+ * `null` so every legacy call site that builds a [Track] keeps compiling.
  */
 data class Track(
     val videoId: String,
@@ -20,6 +24,8 @@ data class Track(
     val thumbnailUrl: String? = null,
     val isLiked: Boolean = false,
     val setVideoId: String? = null,
+    val audioPath: String? = null,
+    val coverPath: String? = null,
 ) {
     /** `3:32` — what the list rows show. */
     val durationLabel: String
