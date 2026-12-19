@@ -345,6 +345,11 @@ class FakePlaylistRepository implements PlaylistRepository {
 
 class FakeHistoryRepository implements HistoryRepository {
   final List<String> recorded = [];
+  List<HistoryEntry> entries = [];
+  bool failGetRecent = false;
+  Object? getRecentError;
+  int getRecentCalls = 0;
+  Completer<void>? blockNextGetRecent;
 
   @override
   Future<void> recordPlay(String trackId) async {
@@ -352,5 +357,16 @@ class FakeHistoryRepository implements HistoryRepository {
   }
 
   @override
-  Future<List<HistoryEntry>> getRecent({int limit = 100}) async => [];
+  Future<List<HistoryEntry>> getRecent({int limit = 100}) async {
+    getRecentCalls++;
+    final gate = blockNextGetRecent;
+    if (gate != null) {
+      blockNextGetRecent = null;
+      await gate.future;
+    }
+    if (failGetRecent) {
+      throw getRecentError ?? Exception('getRecent failed');
+    }
+    return List<HistoryEntry>.of(entries);
+  }
 }

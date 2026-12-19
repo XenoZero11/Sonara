@@ -12,8 +12,11 @@ import 'package:sonara/features/auth/domain/auth_gateway.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
+import 'package:sonara/features/history/domain/history_entry.dart';
 import 'package:sonara/features/history/presentation/history_providers.dart';
+import 'package:sonara/features/history/presentation/history_screen.dart';
 import 'package:sonara/features/library/domain/playlist.dart';
+import 'package:sonara/features/library/domain/track.dart';
 import 'package:sonara/features/library/presentation/library_providers.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
@@ -69,6 +72,7 @@ Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   AuthSession? session,
   FakeAuthGateway? gateway,
+  FakeHistoryRepository? historyRepository,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -86,7 +90,9 @@ Future<ProviderContainer> pumpApp(
         playbackEngineProvider.overrideWithValue(engine),
         trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
-        historyRepositoryProvider.overrideWithValue(FakeHistoryRepository()),
+        historyRepositoryProvider.overrideWithValue(
+          historyRepository ?? FakeHistoryRepository(),
+        ),
         mediaFileReaderProvider.overrideWithValue(FakeMediaFileReader()),
       ],
       child: const SonaraApp(),
@@ -166,6 +172,38 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
     },
   );
+
+  testWidgets('history tab shows HistoryScreen with repository entries', (
+    tester,
+  ) async {
+    final history = FakeHistoryRepository()
+      ..entries = [
+        HistoryEntry(
+          track: const Track(
+            videoId: 'h1',
+            title: 'History Track',
+            artist: 'History Artist',
+            durationMs: 125000,
+          ),
+          playedAt: '2026-12-18T10:30:00',
+        ),
+      ];
+    await pumpApp(
+      tester,
+      session: signedIn,
+      historyRepository: history,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('nav-history')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-history')), findsNothing);
+    expect(find.text('History Track'), findsOneWidget);
+    expect(find.text('History Artist'), findsOneWidget);
+    expect(find.byKey(const Key('history-row-0')), findsOneWidget);
+  });
 
   testWidgets('signOut redirects back to AuthScreen', (tester) async {
     final container = await pumpApp(tester, session: signedIn);
