@@ -10,6 +10,7 @@ import 'package:sonara/features/auth/presentation/auth_screen.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/now_playing_screen.dart';
+import 'package:sonara/features/search/presentation/search_screen.dart';
 import 'package:sonara/features/upload/presentation/upload_screen.dart';
 
 GoRouter createAppRouter({
@@ -60,11 +61,7 @@ GoRouter createAppRouter({
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/search',
-                builder: (_, _) =>
-                    const PlaceholderScreen(title: 'Search', keyName: 'search'),
-              ),
+              GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
             ],
           ),
           StatefulShellBranch(

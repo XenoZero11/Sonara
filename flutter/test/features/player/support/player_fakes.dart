@@ -147,6 +147,11 @@ class FakeTrackRepository implements TrackRepository {
   Track? uploadResult;
   int getTracksCalls = 0;
   int getLikedTracksCalls = 0;
+  final List<String> searchCalls = [];
+  final Map<String, Completer<List<Track>>> searchCompleters = {};
+  List<Track> searchResults = [];
+  Object? searchError;
+  bool failSearch = false;
 
   @override
   Future<Map<String, String>> getSignedAudioUrls(List<Track> tracks) async {
@@ -192,7 +197,13 @@ class FakeTrackRepository implements TrackRepository {
   }
 
   @override
-  Future<List<Track>> searchTracks(String query) async => [];
+  Future<List<Track>> searchTracks(String query) async {
+    searchCalls.add(query);
+    final pending = searchCompleters.remove(query);
+    if (pending != null) return pending.future;
+    if (failSearch) throw searchError ?? Exception('searchTracks failed');
+    return List<Track>.of(searchResults);
+  }
 
   @override
   Future<Track> uploadTrack(UploadTrackInput input) async {
@@ -244,12 +255,16 @@ class FakePlaylistRepository implements PlaylistRepository {
   bool failAddTrack = false;
   bool failRemoveTrack = false;
   bool failReorder = false;
+  Object? getPlaylistsError;
+  Object? addTrackError;
   int _nextId = 1;
 
   @override
   Future<List<Playlist>> getPlaylists() async {
     getPlaylistsCalls++;
-    if (failGetPlaylists) throw Exception('getPlaylists failed');
+    if (failGetPlaylists) {
+      throw getPlaylistsError ?? Exception('getPlaylists failed');
+    }
     return List<Playlist>.of(playlists);
   }
 
@@ -296,7 +311,7 @@ class FakePlaylistRepository implements PlaylistRepository {
   @override
   Future<void> addTrack(String playlistId, String trackId) async {
     addTrackCalls.add((playlistId, trackId));
-    if (failAddTrack) throw Exception('addTrack failed');
+    if (failAddTrack) throw addTrackError ?? Exception('addTrack failed');
     final track = catalog[trackId];
     if (track != null &&
         !playlistTracks.any((entry) => entry.videoId == trackId)) {

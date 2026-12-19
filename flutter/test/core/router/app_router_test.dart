@@ -18,6 +18,7 @@ import 'package:sonara/features/library/presentation/library_providers.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/player_providers.dart';
+import 'package:sonara/features/search/presentation/search_screen.dart';
 import 'package:sonara/features/upload/presentation/upload_providers.dart';
 import 'package:sonara/features/upload/presentation/upload_screen.dart';
 
@@ -147,7 +148,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('nav-search')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('screen-search')), findsOneWidget);
+      expect(find.byType(SearchScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('screen-search')), findsNothing);
       container.read(routerProvider).go('/library/upload');
       await tester.pumpAndSettle();
       expect(find.byType(UploadScreen), findsOneWidget);
