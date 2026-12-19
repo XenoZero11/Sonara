@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +43,7 @@ import com.ytmusic.remote.presentation.nowplaying.components.TrackArtwork
  * are removed by swiping from the end.
  *
  * The swipe calls [onRemoveLiked] and always springs the row back: removal is
- * asynchronous and can fail when the desktop is offline, in which case the row
+ * asynchronous and can fail (for example when offline), in which case the row
  * must stay visible. On success the ViewModel drops the row from the list and
  * the keyed item disappears on its own.
  */
@@ -82,7 +83,7 @@ fun LikedSongsScreen(
 
             tracks.isEmpty() -> {
                 Text(
-                    text = "No liked songs yet. Tap the heart on Now Playing to save one.",
+                    text = "No liked songs yet. Tap the like button on Now Playing to save one.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(24.dp),
@@ -90,7 +91,10 @@ fun LikedSongsScreen(
             }
 
             else -> {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                ) {
                     items(items = tracks, key = { it.videoId }) { track ->
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->

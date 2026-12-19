@@ -26,6 +26,9 @@ class ExoPlayerWrapperTest {
         val seeks = mutableListOf<Long>()
         val volumes = mutableListOf<Float>()
         var releaseCount = 0
+        var stopCount = 0
+        var reportedPositionMs = 0L
+        var reportedDurationMs = 0L
 
         override fun prepareAndPlay(source: StreamSource) {
             played += source
@@ -49,6 +52,14 @@ class ExoPlayerWrapperTest {
 
         override fun release() {
             releaseCount++
+        }
+
+        override fun currentPositionMs(): Long = reportedPositionMs
+
+        override fun durationMs(): Long = reportedDurationMs
+
+        override fun stop() {
+            stopCount++
         }
 
         override fun setListener(listener: (PlaybackState) -> Unit) {
@@ -156,6 +167,33 @@ class ExoPlayerWrapperTest {
         wrapper.release()
 
         assertEquals(1, engine.releaseCount)
+        assertEquals(PlaybackState.IDLE, wrapper.playbackStateFlow.first())
+    }
+
+    @Test
+    fun `currentPositionMs delegates to the engine`() {
+        engine.reportedPositionMs = 42_000L
+
+        assertEquals(42_000L, wrapper.currentPositionMs())
+    }
+
+    @Test
+    fun `durationMs delegates to the engine`() {
+        engine.reportedDurationMs = 212_000L
+
+        assertEquals(212_000L, wrapper.durationMs())
+    }
+
+    @Test
+    fun `stop stops the engine, clears the source and resets state to idle`() = runTest {
+        wrapper.play(source)
+        engine.capturedListener?.invoke(PlaybackState.READY)
+
+        wrapper.stop()
+
+        assertEquals(1, engine.stopCount)
+        assertNull(wrapper.currentSource)
+        assertNull(wrapper.currentVideoId)
         assertEquals(PlaybackState.IDLE, wrapper.playbackStateFlow.first())
     }
 }

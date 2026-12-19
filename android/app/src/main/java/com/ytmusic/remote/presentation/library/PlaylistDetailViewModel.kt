@@ -2,24 +2,16 @@ package com.ytmusic.remote.presentation.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ytmusic.remote.data.model.ConnectionState
-import com.ytmusic.remote.data.model.PlaybackCommand
 import com.ytmusic.remote.data.model.Track
-import com.ytmusic.remote.data.model.TrackMove
-import com.ytmusic.remote.domain.ConnectionMonitor
-import com.ytmusic.remote.domain.usecase.GetPlaylistTracksUseCase
-import com.ytmusic.remote.domain.usecase.GetPlaylistsUseCase
-import com.ytmusic.remote.domain.usecase.RemoveTracksFromPlaylistUseCase
-import com.ytmusic.remote.domain.usecase.ReorderPlaylistUseCase
-import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
-import com.ytmusic.remote.playback.PlaybackServiceLauncher
+import com.ytmusic.remote.data.repository.MusicPlaylistRepository
+import com.ytmusic.remote.data.repository.TrackRepository
+import com.ytmusic.remote.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -28,36 +20,23 @@ data class PlaylistDetailUiState(
     val title: String = "",
     val description: String? = null,
     val tracks: List<Track> = emptyList(),
+    val availableTracks: List<Track> = emptyList(),
     val isLoading: Boolean = false,
-    val isOffline: Boolean = false,
+    val isLoadingAvailable: Boolean = false,
     val error: String? = null,
     val message: String? = null,
+    val isDeleted: Boolean = false,
 )
 
 /**
- * One playlist's tracks, with optimistic drag-and-drop reordering and row
- * removal.
- *
- * Reorder sends the *whole* new order as `TrackMove(setVideoId, newIndex)`
- * pairs because the server rebuilds the playlist by moving each row after the
- * previous one in `newIndex` order; a single from/to pair would leave the rows
- * in between where they were. Every row of a playlist carries a `setVideoId`,
- * so a row without one blocks the edit rather than sending an incomplete order
- * that would shuffle the desktop playlist.
- *
- * Playlist title/description are read-only: the contract has create/add/
- * remove/reorder endpoints only, so "edit metadata" and "delete playlist" have
- * nothing to call.
+ * One playlist's tracks backed by Supabase, with optimistic drag-and-drop
+ * reordering, row add/remove and playlist deletion.
  */
 @HiltViewModel
 class PlaylistDetailViewModel @Inject constructor(
-    private val getPlaylists: GetPlaylistsUseCase,
-    private val getPlaylistTracks: GetPlaylistTracksUseCase,
-    private val reorderPlaylist: ReorderPlaylistUseCase,
-    private val removeTracks: RemoveTracksFromPlaylistUseCase,
-    private val sendCommand: SendPlaybackCommandUseCase,
-    private val serviceLauncher: PlaybackServiceLauncher,
-    connectionMonitor: ConnectionMonitor,
+    private val playlistRepository: MusicPlaylistRepository,
+    private val trackRepository: TrackRepository,
+    private val playerController: PlayerController,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlaylistDetailUiState())
@@ -66,14 +45,6 @@ class PlaylistDetailViewModel @Inject constructor(
     private var reorderJob: Job? = null
     private var loadedId: String? = null
 
-    init {
-        viewModelScope.launch {
-            connectionMonitor.connectionState.collect { state ->
-                _uiState.update { it.copy(isOffline = state !is ConnectionState.Connected) }
-            }
-        }
-    }
-
     /** Called by the screen with the navigation argument; repeat calls reload. */
     fun load(playlistId: String) {
         loadedId = playlistId
@@ -81,7 +52,8 @@ class PlaylistDetailViewModel @Inject constructor(
             it.copy(playlistId = playlistId, isLoading = true, error = null)
         }
         viewModelScope.launch {
-            getPlaylists().first().onSuccess { playlists ->
+            playlistRepository.getPlaylists().onSuccess { playlists ->
+                if (loadedId != playlistId) return@onSuccess
                 val playlist = playlists.firstOrNull { it.playlistId == playlistId }
                 if (playlist != null) {
                     _uiState.update {
@@ -89,7 +61,7 @@ class PlaylistDetailViewModel @Inject constructor(
                     }
                 }
             }
-            getPlaylistTracks(playlistId).first().fold(
+            playlistRepository.getPlaylistTracks(playlistId).fold(
                 onSuccess = { tracks ->
                     if (loadedId != playlistId) return@fold
                     _uiState.update {
@@ -114,18 +86,12 @@ class PlaylistDetailViewModel @Inject constructor(
         val reordered = current.toMutableList().apply {
             add(toIndex, removeAt(fromIndex))
         }
-        val moves = reordered.mapIndexed { index, track ->
-            val setVideoId = track.setVideoId
-            if (setVideoId == null) {
-                _uiState.update { it.copy(error = REORDER_FAILED) }
-                return
-            }
-            TrackMove(setVideoId = setVideoId, newIndex = index)
-        }
-
         _uiState.update { it.copy(tracks = reordered, error = null) }
         reorderJob = viewModelScope.launch {
-            reorderPlaylist(state.playlistId, moves).fold(
+            playlistRepository.reorderTracks(
+                state.playlistId,
+                reordered.map { it.videoId },
+            ).fold(
                 onSuccess = {
                     _uiState.update { it.copy(error = null) }
                 },
@@ -140,17 +106,12 @@ class PlaylistDetailViewModel @Inject constructor(
 
     fun onRemoveTrack(track: Track) {
         val playlistId = _uiState.value.playlistId
-        val setVideoId = track.setVideoId
-        if (setVideoId == null) {
-            _uiState.update { it.copy(error = REMOVE_FAILED) }
-            return
-        }
         viewModelScope.launch {
-            removeTracks(playlistId, listOf(setVideoId)).fold(
+            playlistRepository.removeTrack(playlistId, track.videoId).fold(
                 onSuccess = {
                     _uiState.update { state ->
                         state.copy(
-                            tracks = state.tracks.filterNot { it.setVideoId == setVideoId },
+                            tracks = state.tracks.filterNot { it.videoId == track.videoId },
                             message = REMOVED_MESSAGE,
                             error = null,
                         )
@@ -163,17 +124,79 @@ class PlaylistDetailViewModel @Inject constructor(
         }
     }
 
+    fun onAddSongsOpen() {
+        _uiState.update { it.copy(isLoadingAvailable = true, error = null) }
+        viewModelScope.launch {
+            trackRepository.getTracks().fold(
+                onSuccess = { tracks ->
+                    _uiState.update { state ->
+                        val currentTrackIds = state.tracks.map { it.videoId }.toSet()
+                        state.copy(
+                            availableTracks = tracks.filterNot { it.videoId in currentTrackIds },
+                            isLoadingAvailable = false,
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update {
+                        it.copy(isLoadingAvailable = false, error = LOAD_AVAILABLE_FAILED)
+                    }
+                },
+            )
+        }
+    }
+
+    fun onAddTrack(track: Track) {
+        val playlistId = _uiState.value.playlistId
+        viewModelScope.launch {
+            playlistRepository.addTrack(playlistId, track.videoId).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            tracks = if (state.tracks.any { it.videoId == track.videoId }) {
+                                state.tracks
+                            } else {
+                                state.tracks + track
+                            },
+                            availableTracks = state.availableTracks.filterNot {
+                                it.videoId == track.videoId
+                            },
+                            message = ADDED_MESSAGE,
+                            error = null,
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(error = ADD_FAILED) }
+                },
+            )
+        }
+    }
+
     fun onTrackClick(index: Int) {
-        val track = _uiState.value.tracks.getOrNull(index) ?: return
-        play(PlaybackCommand.PlayTrack(track.videoId, playlistId = _uiState.value.playlistId, index = index))
+        playQueue(_uiState.value.tracks, index)
     }
 
     fun onPlayAllClick() {
-        play(PlaybackCommand.PlayPlaylist(_uiState.value.playlistId, shuffle = false, index = 0))
+        playQueue(_uiState.value.tracks, 0, shuffle = false)
     }
 
     fun onShuffleClick() {
-        play(PlaybackCommand.PlayPlaylist(_uiState.value.playlistId, shuffle = true))
+        playQueue(_uiState.value.tracks, 0, shuffle = true)
+    }
+
+    fun onDeletePlaylist() {
+        val playlistId = _uiState.value.playlistId
+        viewModelScope.launch {
+            playlistRepository.deletePlaylist(playlistId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isDeleted = true, error = null) }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(error = DELETE_FAILED) }
+                },
+            )
+        }
     }
 
     fun onErrorDismissed() {
@@ -184,20 +207,28 @@ class PlaylistDetailViewModel @Inject constructor(
         _uiState.update { it.copy(message = null) }
     }
 
-    private fun play(command: PlaybackCommand) {
-        if (sendCommand(command).isSuccess) {
-            _uiState.update { it.copy(error = null) }
-            serviceLauncher.start()
-        } else {
-            _uiState.update { it.copy(error = NOT_CONNECTED) }
+    private fun playQueue(queue: List<Track>, index: Int, shuffle: Boolean? = null) {
+        if (queue.isEmpty() || index !in queue.indices) return
+        viewModelScope.launch {
+            if (shuffle != null) playerController.setShuffle(shuffle)
+            playerController.playTrack(queue[index], queue, index).fold(
+                onSuccess = { _uiState.update { it.copy(error = null) } },
+                onFailure = { error ->
+                    _uiState.update { it.copy(error = error.message ?: PLAYBACK_FAILED) }
+                },
+            )
         }
     }
 
     companion object {
-        const val LOAD_FAILED = "Could not load this playlist — the desktop app is not reachable."
-        const val NOT_CONNECTED = "Not connected to the desktop — open the extension and try again."
-        const val REORDER_FAILED = "Could not reorder this playlist."
+        const val LOAD_FAILED = "Could not load this playlist."
+        const val LOAD_AVAILABLE_FAILED = "Could not load your library."
+        const val ADD_FAILED = "Could not add the track to this playlist."
         const val REMOVE_FAILED = "Could not remove the track from this playlist."
+        const val REORDER_FAILED = "Could not reorder this playlist."
+        const val DELETE_FAILED = "Could not delete this playlist."
+        const val PLAYBACK_FAILED = "Could not play this song."
+        const val ADDED_MESSAGE = "Added to playlist"
         const val REMOVED_MESSAGE = "Removed from playlist"
     }
 }

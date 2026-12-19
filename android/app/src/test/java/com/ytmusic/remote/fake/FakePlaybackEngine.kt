@@ -14,10 +14,17 @@ class FakePlaybackEngine : PlaybackEngine {
         private set
     var resumeCalls = 0
         private set
+    var stopCalls = 0
+        private set
     val seeks = mutableListOf<Long>()
     val volumes = mutableListOf<Float>()
     var released = false
         private set
+
+    /** Position reported by [currentPositionMs]; tests set it to simulate progress. */
+    var simulatedPositionMs: Long = 0L
+    /** Duration reported by [durationMs]; 0 mimics an unknown/unset duration. */
+    var simulatedDurationMs: Long = 0L
 
     override fun setListener(listener: (PlaybackState) -> Unit) {
         stateListener = listener
@@ -46,6 +53,15 @@ class FakePlaybackEngine : PlaybackEngine {
 
     override fun release() {
         released = true
+        stateListener?.invoke(PlaybackState.IDLE)
+    }
+
+    override fun currentPositionMs(): Long = simulatedPositionMs
+
+    override fun durationMs(): Long = simulatedDurationMs
+
+    override fun stop() {
+        stopCalls++
         stateListener?.invoke(PlaybackState.IDLE)
     }
 

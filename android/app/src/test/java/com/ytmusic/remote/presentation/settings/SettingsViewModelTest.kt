@@ -1,17 +1,23 @@
 package com.ytmusic.remote.presentation.settings
 
 import com.ytmusic.remote.data.AppInfo
-import com.ytmusic.remote.data.db.entities.SearchHistoryEntity
-import com.ytmusic.remote.data.model.ConnectionState
-import com.ytmusic.remote.data.prefs.FakePreferencesManager
-import com.ytmusic.remote.domain.usecase.ClearCacheUseCase
-import com.ytmusic.remote.fake.FakePairingSocket
-import com.ytmusic.remote.fake.FakePlaylistDao
-import com.ytmusic.remote.fake.FakeSearchHistoryDao
-import com.ytmusic.remote.fake.FakeTrackDao
+import com.ytmusic.remote.data.model.Track
+import com.ytmusic.remote.domain.auth.AuthState
+import com.ytmusic.remote.fake.FakeAudioFocusHandle
+import com.ytmusic.remote.fake.FakeHistoryRepository
+import com.ytmusic.remote.fake.FakePlaybackEngine
+import com.ytmusic.remote.fake.FakeSessionManager
+import com.ytmusic.remote.fake.FakeTrackRepository
+import com.ytmusic.remote.playback.AudioFocusManager
+import com.ytmusic.remote.playback.ExoPlayerWrapper
+import com.ytmusic.remote.playback.PlayerController
 import com.ytmusic.remote.presentation.nowplaying.FakePlaybackServiceLauncher
 import com.ytmusic.remote.util.MainDispatcherRule
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,208 +27,249 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+/**
+ * State and logout behaviour of [SettingsViewModel]. The controller is the real
+ * one wired to in-memory fakes; because its application-scope ticker runs
+ * forever, tests drive virtual time with `runCurrent()` and never call
+ * `advanceUntilIdle()`.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
     @get:Rule
     val mainRule = MainDispatcherRule()
 
-    private val prefs = FakePreferencesManager(
-        serverUrl = "http://192.168.1.50:8766",
-        roomId = "ytm_abc123",
-        cookie = "SID=secret",
+    private val appInfo = AppInfo("1.2.3")
+    private val engine = FakePlaybackEngine()
+    private val player = ExoPlayerWrapper(engine)
+    private val trackRepository = FakeTrackRepository()
+    private val historyRepository = FakeHistoryRepository()
+    private val focusHandle = FakeAudioFocusHandle()
+    private val audioFocus = AudioFocusManager(focusHandle)
+    private val launcher = FakePlaybackServiceLauncher()
+
+    private lateinit var session: FakeSessionManager
+
+    private val sampleTrack = Track(
+        videoId = "dQw4w9WgXcQ",
+        title = "Never Gonna Give You Up",
+        artist = "Rick Astley",
+        album = "Whenever You Need Somebody",
+        durationMs = 212_000L,
     )
-    private val socket = FakePairingSocket()
-    private val trackDao = FakeTrackDao()
-    private val playlistDao = FakePlaylistDao()
-    private val historyDao = FakeSearchHistoryDao()
-    private val appInfo = AppInfo("1.0.0")
-    private val serviceLauncher = FakePlaybackServiceLauncher()
 
-    private fun buildVm(): SettingsViewModel {
-        val vm = SettingsViewModel(
-            prefs = prefs,
-            socket = socket,
-            clearCache = ClearCacheUseCase(trackDao, playlistDao, historyDao),
-            serviceLauncher = serviceLauncher,
-            appInfo = appInfo,
-        )
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        return vm
+    private fun TestScope.newController(): PlayerController = PlayerController(
+        player = player,
+        trackRepository = trackRepository,
+        historyRepository = historyRepository,
+        audioFocus = audioFocus,
+        serviceLauncher = launcher,
+        random = Random(0),
+        scope = backgroundScope,
+    )
+
+    private fun TestScope.buildVm(
+        initialState: AuthState = AuthState.SignedIn("user-1", "user@example.com"),
+    ): Pair<PlayerController, SettingsViewModel> {
+        session = FakeSessionManager(initialState)
+        val controller = newController()
+        val viewModel = SettingsViewModel(session, controller, appInfo)
+        runCurrent()
+        return controller to viewModel
+    }
+
+    private suspend fun TestScope.startPlayback(controller: PlayerController) {
+        val result = controller.playTrack(sampleTrack)
+        assertTrue(result.isSuccess)
+        assertNotNull(controller.state.value.track)
+        runCurrent()
     }
 
     @Test
-    fun `initial state shows the saved server room version and socket state`() {
-        socket.setConnectionState(ConnectionState.Connected)
+    fun `initial state shows the signed in email and app version`() = runTest {
+        val (_, vm) = buildVm()
 
-        val vm = buildVm()
-
-        assertEquals("http://192.168.1.50:8766", vm.uiState.value.serverUrlInput)
-        assertEquals("http://192.168.1.50:8766", vm.uiState.value.savedServerUrl)
-        assertEquals("ytm_abc123", vm.uiState.value.roomId)
-        assertEquals("1.0.0", vm.uiState.value.appVersion)
-        assertEquals(ConnectionState.Connected, vm.uiState.value.connectionState)
-        assertEquals("Connected", vm.uiState.value.connectionLabel)
-        assertNull(vm.uiState.value.error)
+        val state = vm.uiState.value
+        assertEquals("user@example.com", state.email)
+        assertEquals("1.2.3", state.appVersion)
+        assertFalse(state.isLoggingOut)
+        assertNull(state.error)
     }
 
     @Test
-    fun `connection state and label follow the socket`() = runTest {
-        val vm = buildVm()
+    fun `initial state with a signed out session has no email`() = runTest {
+        val (_, vm) = buildVm(AuthState.SignedOut)
 
-        socket.setConnectionState(ConnectionState.Connecting)
-        advanceUntilIdle()
-        assertEquals(ConnectionState.Connecting, vm.uiState.value.connectionState)
-        assertEquals("Connecting…", vm.uiState.value.connectionLabel)
-
-        socket.setConnectionState(ConnectionState.Reconnecting(3))
-        advanceUntilIdle()
-        assertEquals("Reconnecting… (attempt 3)", vm.uiState.value.connectionLabel)
-
-        socket.setConnectionState(ConnectionState.Disconnected)
-        advanceUntilIdle()
-        assertEquals(ConnectionState.Disconnected, vm.uiState.value.connectionState)
-        assertEquals("Disconnected", vm.uiState.value.connectionLabel)
+        val state = vm.uiState.value
+        assertNull(state.email)
+        assertEquals("1.2.3", state.appVersion)
+        assertFalse(state.isLoggingOut)
+        assertNull(state.error)
     }
 
     @Test
-    fun `a bare host is normalized saved and used to reconnect`() = runTest {
-        val vm = buildVm()
+    fun `auth state changes update or clear the email`() = runTest {
+        val (_, vm) = buildVm()
 
-        vm.onServerUrlChange("192.168.1.60")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
+        session.setAuthState(AuthState.SignedIn("user-2", "other@example.com"))
+        runCurrent()
+        assertEquals("other@example.com", vm.uiState.value.email)
+        assertEquals("1.2.3", vm.uiState.value.appVersion)
 
-        assertEquals("http://192.168.1.60:8766", prefs.serverUrl)
-        assertEquals("http://192.168.1.60:8766", vm.uiState.value.serverUrlInput)
-        assertEquals("http://192.168.1.60:8766", vm.uiState.value.savedServerUrl)
-        assertEquals(listOf("http://192.168.1.60:8766" to "ytm_abc123"), socket.connectCalls)
-        assertNotNull(vm.uiState.value.message)
-        assertNull(vm.uiState.value.error)
+        session.setAuthState(AuthState.SignedOut)
+        runCurrent()
+        assertNull(vm.uiState.value.email)
+        assertEquals("1.2.3", vm.uiState.value.appVersion)
+
+        session.setAuthState(AuthState.SignedIn("user-1", "user@example.com"))
+        runCurrent()
+        assertEquals("user@example.com", vm.uiState.value.email)
+
+        session.setAuthState(AuthState.Loading)
+        runCurrent()
+        assertNull(vm.uiState.value.email)
+        assertEquals("1.2.3", vm.uiState.value.appVersion)
     }
 
     @Test
-    fun `an https url keeps its scheme and has no forced port`() = runTest {
-        val vm = buildVm()
-
-        vm.onServerUrlChange("https://music.example.com")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-
-        assertEquals("https://music.example.com", prefs.serverUrl)
-        assertEquals(
-            listOf("https://music.example.com" to "ytm_abc123"),
-            socket.connectCalls,
-        )
-    }
-
-    @Test
-    fun `an unparsable server url shows an error and changes nothing`() = runTest {
-        val vm = buildVm()
-
-        vm.onServerUrlChange("http://")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-
-        assertEquals(SettingsViewModel.INVALID_SERVER_URL, vm.uiState.value.error)
-        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
-        assertTrue(socket.connectCalls.isEmpty())
-        assertNull(vm.uiState.value.message)
-    }
-
-    @Test
-    fun `saving a server url without a paired room refuses to reconnect`() = runTest {
-        prefs.roomId = null
-        val vm = buildVm()
-
-        vm.onServerUrlChange("192.168.1.60")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-
-        assertEquals(SettingsViewModel.NOT_PAIRED, vm.uiState.value.error)
-        assertEquals("http://192.168.1.50:8766", prefs.serverUrl)
-        assertTrue(socket.connectCalls.isEmpty())
-    }
-
-    @Test
-    fun `editing the server url clears a previous error`() = runTest {
-        val vm = buildVm()
-        vm.onServerUrlChange("http://")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.error)
-
-        vm.onServerUrlChange("192.168.1.60")
-
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `clearing the cache empties tracks playlists and search history`() = runTest {
-        kotlinx.coroutines.runBlocking {
-            trackDao.insert(
-                com.ytmusic.remote.data.db.entities.TrackEntity(
-                    videoId = "a", title = "Song A", artist = "Artist", album = null,
-                    durationMs = 1000, thumbnailUrl = null, isLiked = true, setVideoId = null,
-                ),
-            )
-            playlistDao.insert(
-                com.ytmusic.remote.data.db.entities.PlaylistEntity(
-                    playlistId = "PL1", title = "Road Trip", description = null,
-                    thumbnailUrl = null, trackCount = 1, isOwner = true,
-                ),
-            )
-            historyDao.insert(SearchHistoryEntity(query = "test", timestamp = 1L))
-        }
-        val vm = buildVm()
-
-        vm.onClearCache()
-        advanceUntilIdle()
-
-        assertTrue(trackDao.rows.isEmpty())
-        assertTrue(playlistDao.rows.isEmpty())
-        assertTrue(historyDao.rows.isEmpty())
-        assertFalse(vm.uiState.value.isClearingCache)
-        assertNotNull(vm.uiState.value.message)
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `logout clears the session disconnects and flags logged out once`() = runTest {
-        val vm = buildVm()
+    fun `logout stops playback signs out and clears the logging out flag`() = runTest {
+        val (controller, vm) = buildVm()
+        startPlayback(controller)
 
         vm.onLogout()
-        advanceUntilIdle()
+        runCurrent()
 
-        assertNull(prefs.cookie)
-        assertNull(prefs.serverUrl)
-        assertNull(prefs.roomId)
-        assertEquals(1, socket.disconnectCalls)
-        assertEquals(1, serviceLauncher.stops)
-        assertTrue(vm.uiState.value.isLoggedOut)
-        assertNull(vm.uiState.value.roomId)
-        assertNull(vm.uiState.value.savedServerUrl)
-
-        vm.onLogoutHandled()
-        assertFalse(vm.uiState.value.isLoggedOut)
+        assertEquals(1, session.signOutCalls)
+        assertNull(controller.state.value.track)
+        assertTrue(controller.state.value.queue.isEmpty())
+        assertEquals(1, engine.stopCalls)
+        assertEquals(1, launcher.stops)
+        assertFalse(audioFocus.hasFocus)
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertNull(vm.uiState.value.error)
+        assertEquals("user@example.com", vm.uiState.value.email)
     }
 
     @Test
-    fun `dismissing an error or a message clears only that field`() = runTest {
-        val vm = buildVm()
-        vm.onServerUrlChange("http://")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-        assertEquals(SettingsViewModel.INVALID_SERVER_URL, vm.uiState.value.error)
+    fun `logout stops the player before sign out completes`() = runTest {
+        val (controller, vm) = buildVm()
+        startPlayback(controller)
+        val gate = CompletableDeferred<Unit>()
+        session.signOutGate = gate
+
+        vm.onLogout()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isLoggingOut)
+        assertNull(vm.uiState.value.error)
+        assertEquals(1, session.signOutCalls)
+        assertNull(controller.state.value.track)
+        assertEquals(1, engine.stopCalls)
+        assertEquals(1, launcher.stops)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `logout failure still stops playback and shows the exception message`() = runTest {
+        val (controller, vm) = buildVm()
+        startPlayback(controller)
+        session.signOutResult = Result.failure(IllegalStateException("Network down"))
+
+        vm.onLogout()
+        runCurrent()
+
+        assertEquals(1, session.signOutCalls)
+        assertNull(controller.state.value.track)
+        assertEquals(1, engine.stopCalls)
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertEquals("Network down", vm.uiState.value.error)
+        assertEquals("user@example.com", vm.uiState.value.email)
+    }
+
+    @Test
+    fun `logout failure without a message falls back to the generic error`() = runTest {
+        val (controller, vm) = buildVm()
+        startPlayback(controller)
+        session.signOutResult = Result.failure(RuntimeException())
+
+        vm.onLogout()
+        runCurrent()
+
+        assertNull(controller.state.value.track)
+        assertEquals(1, engine.stopCalls)
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertEquals(SettingsViewModel.LOGOUT_FAILED, vm.uiState.value.error)
+        assertEquals("Could not log out.", SettingsViewModel.LOGOUT_FAILED)
+    }
+
+    @Test
+    fun `second logout while in flight is ignored`() = runTest {
+        val (controller, vm) = buildVm()
+        startPlayback(controller)
+        val gate = CompletableDeferred<Unit>()
+        session.signOutGate = gate
+
+        vm.onLogout()
+        vm.onLogout()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isLoggingOut)
+        assertEquals(1, session.signOutCalls)
+        assertEquals(1, engine.stopCalls)
+        assertNull(controller.state.value.track)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, session.signOutCalls)
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `dismissing the error clears it and keeps the rest of the state`() = runTest {
+        val (_, vm) = buildVm()
+        session.signOutResult = Result.failure(IllegalStateException("Network down"))
+        vm.onLogout()
+        runCurrent()
+        assertEquals("Network down", vm.uiState.value.error)
 
         vm.onErrorDismissed()
+
+        val state = vm.uiState.value
+        assertNull(state.error)
+        assertEquals("user@example.com", state.email)
+        assertEquals("1.2.3", state.appVersion)
+        assertFalse(state.isLoggingOut)
+    }
+
+    @Test
+    fun `retrying logout clears the previous error while in flight`() = runTest {
+        val (_, vm) = buildVm()
+        session.signOutResult = Result.failure(IllegalStateException("Network down"))
+        vm.onLogout()
+        runCurrent()
+        assertEquals("Network down", vm.uiState.value.error)
+
+        session.signOutResult = Result.success(Unit)
+        val gate = CompletableDeferred<Unit>()
+        session.signOutGate = gate
+        vm.onLogout()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isLoggingOut)
         assertNull(vm.uiState.value.error)
+        assertEquals(2, session.signOutCalls)
 
-        vm.onServerUrlChange("192.168.1.60")
-        vm.onSaveServerUrl()
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.message)
+        gate.complete(Unit)
+        runCurrent()
 
-        vm.onMessageDismissed()
-        assertNull(vm.uiState.value.message)
+        assertFalse(vm.uiState.value.isLoggingOut)
+        assertNull(vm.uiState.value.error)
     }
 }

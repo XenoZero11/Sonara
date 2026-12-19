@@ -1,34 +1,48 @@
 package com.ytmusic.remote.presentation.nowplaying
 
-import com.ytmusic.remote.data.model.ConnectionState
 import com.ytmusic.remote.data.model.LikeStatus
-import com.ytmusic.remote.data.model.PlaybackCommand
-import com.ytmusic.remote.data.model.PlaybackSnapshot
-import com.ytmusic.remote.data.model.QueueState
 import com.ytmusic.remote.data.model.RepeatMode
 import com.ytmusic.remote.data.model.Track
-import com.ytmusic.remote.domain.usecase.ObservePlaybackStateUseCase
-import com.ytmusic.remote.domain.usecase.ObserveQueueUseCase
-import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
-import com.ytmusic.remote.fake.FakeConnectionMonitor
+import com.ytmusic.remote.fake.FakeAudioFocusHandle
+import com.ytmusic.remote.fake.FakeHistoryRepository
 import com.ytmusic.remote.fake.FakePlaybackEngine
-import com.ytmusic.remote.fake.FakePlaybackTransport
+import com.ytmusic.remote.fake.FakeTrackRepository
+import com.ytmusic.remote.playback.AudioFocusManager
 import com.ytmusic.remote.playback.ExoPlayerWrapper
+import com.ytmusic.remote.playback.PlayerController
 import com.ytmusic.remote.util.MainDispatcherRule
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.random.Random
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
+/**
+ * State and intent handling of [NowPlayingViewModel]. The controller is the
+ * real one wired to in-memory fakes; because its application-scope ticker
+ * runs forever, tests drive virtual time with `runCurrent()` /
+ * `advanceTimeBy(...)` and never call `advanceUntilIdle()`.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingViewModelTest {
 
     @get:Rule
     val mainRule = MainDispatcherRule()
+
+    private val engine = FakePlaybackEngine()
+    private val player = ExoPlayerWrapper(engine)
+    private val trackRepository = FakeTrackRepository()
+    private val historyRepository = FakeHistoryRepository()
+    private val focusHandle = FakeAudioFocusHandle()
+    private val audioFocus = AudioFocusManager(focusHandle)
+    private val launcher = FakePlaybackServiceLauncher()
 
     private val track = Track(
         videoId = "dQw4w9WgXcQ",
@@ -45,367 +59,430 @@ class NowPlayingViewModelTest {
         album = null,
         durationMs = 180_000L,
     )
+    private val queue = listOf(track, secondTrack)
 
-    private lateinit var transport: FakePlaybackTransport
-    private lateinit var engine: FakePlaybackEngine
-    private lateinit var player: ExoPlayerWrapper
-    private lateinit var launcher: FakePlaybackServiceLauncher
-    private lateinit var connectionMonitor: FakeConnectionMonitor
-    private lateinit var vm: NowPlayingViewModel
+    private fun TestScope.newController(): PlayerController = PlayerController(
+        player = player,
+        trackRepository = trackRepository,
+        historyRepository = historyRepository,
+        audioFocus = audioFocus,
+        serviceLauncher = launcher,
+        random = Random(0),
+        scope = backgroundScope,
+    )
 
-    @Before
-    fun setUp() {
-        transport = FakePlaybackTransport()
-        engine = FakePlaybackEngine()
-        player = ExoPlayerWrapper(engine)
-        launcher = FakePlaybackServiceLauncher()
-        connectionMonitor = FakeConnectionMonitor()
-        vm = NowPlayingViewModel(
-            observePlaybackState = ObservePlaybackStateUseCase(transport),
-            observeQueue = ObserveQueueUseCase(transport),
-            sendCommand = SendPlaybackCommandUseCase(transport),
-            player = player,
-            serviceLauncher = launcher,
-            connectionMonitor = connectionMonitor,
-        )
+    private fun TestScope.setup(): Pair<PlayerController, NowPlayingViewModel> {
+        val controller = newController()
+        val viewModel = NowPlayingViewModel(controller)
+        runCurrent()
+        return controller to viewModel
     }
 
     @Test
-    fun `socket disconnect turns on the offline flag`() = runTest {
-        connectionMonitor.set(ConnectionState.Disconnected)
-        advanceUntilIdle()
-
-        assertTrue(vm.uiState.value.isOffline)
-
-        connectionMonitor.set(ConnectionState.Connected)
-        advanceUntilIdle()
-
-        assertFalse(vm.uiState.value.isOffline)
-    }
-
-    private suspend fun emit(
-        snapshot: PlaybackSnapshot = PlaybackSnapshot(
-            track = track,
-            isPlaying = true,
-            positionMs = 30_000L,
-            volume = 0.8f,
-            shuffle = false,
-            repeatMode = RepeatMode.NONE,
-            likeStatus = LikeStatus.INDIFFERENT,
-        ),
-        queue: QueueState = QueueState(tracks = listOf(track, secondTrack), currentIndex = 0),
-    ) {
-        transport.emitState(snapshot)
-        transport.emitQueue(queue)
-    }
-
-    @Test
-    fun `play click sends Play and starts the playback service`() = runTest {
-        vm.onPlayClick()
-        advanceUntilIdle()
-
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.Play), transport.sent)
-        assertEquals(1, launcher.starts)
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `pause click sends Pause and pauses local playback`() = runTest {
-        emit()
-        advanceUntilIdle()
-
-        vm.onPauseClick()
-        advanceUntilIdle()
-
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.Pause), transport.sent)
-        assertTrue(engine.pauseCalls >= 1)
-    }
-
-    @Test
-    fun `next and previous send their commands`() = runTest {
-        vm.onNextClick()
-        vm.onPreviousClick()
-        advanceUntilIdle()
-
-        assertEquals(listOf(PlaybackCommand.Next, PlaybackCommand.Previous), transport.sent)
-    }
-
-    @Test
-    fun `playback snapshot and queue map into ui state`() = runTest {
-        emit(
-            snapshot = PlaybackSnapshot(
-                track = track,
-                isPlaying = true,
-                positionMs = 30_000L,
-                volume = 0.8f,
-                muted = false,
-                shuffle = true,
-                repeatMode = RepeatMode.ALL,
-                likeStatus = LikeStatus.LIKE,
-            ),
-            queue = QueueState(tracks = listOf(track, secondTrack), currentIndex = 1),
-        )
-        advanceUntilIdle()
-
-        val state = vm.uiState.value
-        assertEquals(track, state.track)
-        assertEquals("Never Gonna Give You Up", state.track?.title)
-        assertTrue(state.isPlaying)
-        assertEquals(30_000L, state.positionMs)
-        assertEquals(212_000L, state.durationMs)
-        assertEquals(0.8f, state.volume, 0.0001f)
-        assertFalse(state.muted)
-        assertTrue(state.shuffle)
-        assertEquals(RepeatMode.ALL, state.repeatMode)
-        assertEquals(LikeStatus.LIKE, state.likeStatus)
-        assertEquals(listOf(track, secondTrack), state.queue)
-        assertEquals(1, state.currentIndex)
-        assertFalse(state.hasTrack.not())
-    }
-
-    @Test
-    fun `empty snapshot gives placeholder ui state with no crash`() = runTest {
-        emit(
-            snapshot = PlaybackSnapshot(track = null),
-            queue = QueueState(tracks = emptyList(), currentIndex = -1),
-        )
-        advanceUntilIdle()
+    fun `initial state is empty defaults`() = runTest {
+        val (_, vm) = setup()
 
         val state = vm.uiState.value
         assertNull(state.track)
         assertFalse(state.hasTrack)
         assertFalse(state.isPlaying)
+        assertEquals(0L, state.positionMs)
         assertEquals(0L, state.durationMs)
+        assertEquals(1f, state.volume, 0.0001f)
+        assertFalse(state.muted)
+        assertFalse(state.shuffle)
+        assertEquals(RepeatMode.NONE, state.repeatMode)
+        assertEquals(LikeStatus.INDIFFERENT, state.likeStatus)
+        assertTrue(state.queue.isEmpty())
+        assertEquals(0, state.currentIndex)
+        assertNull(state.error)
         assertEquals(0f, state.progress, 0.0001f)
-        assertEquals(emptyList<Track>(), state.queue)
-        assertEquals(-1, state.currentIndex)
     }
 
     @Test
-    fun `seek moves the local player and updates the displayed position`() = runTest {
-        emit()
-        advanceUntilIdle()
+    fun `played track maps snapshot into ui state`() = runTest {
+        val (controller, vm) = setup()
 
-        vm.onSeek(45_000L)
-        advanceUntilIdle()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
 
-        assertEquals(listOf(45_000L), engine.seeks)
-        assertEquals(45_000L, vm.uiState.value.positionMs)
-        assertTrue(transport.sent.isEmpty())
-
-        vm.onSeekFinished(45_000L)
-        advanceUntilIdle()
-
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.Seek(45_000L)), transport.sent)
+        val state = vm.uiState.value
+        assertEquals(track, state.track)
+        assertTrue(state.hasTrack)
+        assertTrue(state.isPlaying)
+        assertEquals(0L, state.positionMs)
+        assertEquals(212_000L, state.durationMs)
+        assertEquals(queue, state.queue)
+        assertEquals(0, state.currentIndex)
+        assertEquals(LikeStatus.INDIFFERENT, state.likeStatus)
+        assertEquals(1f, state.volume, 0.0001f)
+        assertNull(state.error)
     }
 
     @Test
-    fun `seek is clamped to the track bounds`() = runTest {
-        emit()
-        advanceUntilIdle()
+    fun `liked track maps to LIKE like status`() = runTest {
+        val liked = secondTrack.copy(isLiked = true)
+        val likedQueue = listOf(track, liked)
+        val (controller, vm) = setup()
+
+        controller.playTrack(liked, likedQueue, 1)
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(liked, state.track)
+        assertEquals(1, state.currentIndex)
+        assertEquals(LikeStatus.LIKE, state.likeStatus)
+        assertEquals(180_000L, state.durationMs)
+    }
+
+    @Test
+    fun `ticker refreshes position and scrub overrides it until finished`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        engine.simulatedPositionMs = 1_200L
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(1_200L, vm.uiState.value.positionMs)
+
+        vm.onSeek(5_000L)
+        runCurrent()
+        assertEquals(5_000L, vm.uiState.value.positionMs)
+
+        engine.simulatedPositionMs = 1_500L
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(1_500L, controller.state.value.positionMs)
+        assertEquals(5_000L, vm.uiState.value.positionMs)
+    }
+
+    @Test
+    fun `play and pause clicks toggle the controller`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+        assertTrue(vm.uiState.value.isPlaying)
+
+        vm.onPauseClick()
+        runCurrent()
+        assertFalse(controller.state.value.isPlaying)
+        assertFalse(vm.uiState.value.isPlaying)
+        assertNull(vm.uiState.value.error)
+        assertTrue(engine.pauseCalls >= 1)
+
+        vm.onPlayClick()
+        runCurrent()
+        assertTrue(controller.state.value.isPlaying)
+        assertTrue(vm.uiState.value.isPlaying)
+        assertNull(vm.uiState.value.error)
+        assertTrue(engine.resumeCalls >= 1)
+    }
+
+    @Test
+    fun `play click without a track surfaces the controller failure`() = runTest {
+        val (_, vm) = setup()
+
+        vm.onPlayClick()
+        runCurrent()
+
+        // PlayerController.resume() fails with message "No track loaded"; the
+        // ViewModel prefers the failure message over PLAYBACK_FAILED.
+        assertEquals("No track loaded", vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isPlaying)
+    }
+
+    @Test
+    fun `playback failure without a message uses PLAYBACK_FAILED`() = runTest {
+        val (controller, vm) = setup()
+        trackRepository.signedUrlResults[secondTrack.videoId] =
+            Result.failure(IllegalStateException())
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onNextClick()
+        runCurrent()
+
+        assertEquals(NowPlayingViewModel.PLAYBACK_FAILED, vm.uiState.value.error)
+    }
+
+    @Test
+    fun `next and previous clicks change the current track`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onNextClick()
+        runCurrent()
+        assertEquals(secondTrack, controller.state.value.track)
+        assertEquals(1, controller.state.value.currentIndex)
+        assertEquals(secondTrack, vm.uiState.value.track)
+        assertEquals(1, vm.uiState.value.currentIndex)
+        assertNull(vm.uiState.value.error)
+        assertEquals(secondTrack.videoId, engine.played.last().videoId)
+
+        vm.onPreviousClick()
+        runCurrent()
+        assertEquals(track, controller.state.value.track)
+        assertEquals(0, controller.state.value.currentIndex)
+        assertEquals(track, vm.uiState.value.track)
+        assertEquals(0, vm.uiState.value.currentIndex)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `next click signed url failure surfaces the error and stops playback`() = runTest {
+        val (controller, vm) = setup()
+        trackRepository.signedUrlResults[secondTrack.videoId] =
+            Result.failure(IllegalStateException("Signed URL unavailable"))
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onNextClick()
+        runCurrent()
+
+        assertEquals("Signed URL unavailable", vm.uiState.value.error)
+        assertEquals(secondTrack, controller.state.value.track)
+        assertFalse(controller.state.value.isPlaying)
+        assertFalse(vm.uiState.value.isPlaying)
+    }
+
+    @Test
+    fun `seek only updates displayed position without calling controller seek`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onSeek(5_000L)
+        runCurrent()
+
+        assertTrue(engine.seeks.isEmpty())
+        assertEquals(0L, controller.state.value.positionMs)
+        assertEquals(5_000L, vm.uiState.value.positionMs)
+    }
+
+    @Test
+    fun `seek finished calls controller seek and clears scrub`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+        vm.onSeek(5_000L)
+        runCurrent()
+
+        vm.onSeekFinished(5_000L)
+        runCurrent()
+
+        assertEquals(listOf(5_000L), engine.seeks)
+        assertEquals(5_000L, controller.state.value.positionMs)
+        assertEquals(5_000L, vm.uiState.value.positionMs)
+
+        // Scrub is cleared: the next ticker frame wins again.
+        engine.simulatedPositionMs = 6_000L
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(6_000L, vm.uiState.value.positionMs)
+    }
+
+    @Test
+    fun `seek is clamped between zero and track duration`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
 
         vm.onSeek(-500L)
-        vm.onSeekFinished(-500L)
+        runCurrent()
+        assertEquals(0L, vm.uiState.value.positionMs)
+
         vm.onSeek(999_999L)
-        vm.onSeekFinished(999_999L)
-        advanceUntilIdle()
-
-        assertEquals(listOf(0L, 212_000L), engine.seeks)
+        runCurrent()
         assertEquals(212_000L, vm.uiState.value.positionMs)
-        assertEquals(
-            listOf<PlaybackCommand>(PlaybackCommand.Seek(0L), PlaybackCommand.Seek(212_000L)),
-            transport.sent,
-        )
+
+        vm.onSeekFinished(999_999L)
+        runCurrent()
+        assertEquals(listOf(212_000L), engine.seeks)
+        assertEquals(212_000L, controller.state.value.positionMs)
+        assertEquals(212_000L, vm.uiState.value.positionMs)
     }
 
     @Test
-    fun `the next server state replaces the scrubbed position`() = runTest {
-        emit()
-        advanceUntilIdle()
-        vm.onSeek(90_000L)
-        advanceUntilIdle()
-        assertEquals(90_000L, vm.uiState.value.positionMs)
+    fun `volume change updates controller volume and clamps to zero and one`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
 
-        transport.emitState(
-            PlaybackSnapshot(track = track, isPlaying = true, positionMs = 31_000L),
-        )
-        advanceUntilIdle()
+        vm.onVolumeChange(0.4f)
+        runCurrent()
+        assertEquals(0.4f, controller.state.value.volume, 0.0001f)
+        assertEquals(0.4f, vm.uiState.value.volume, 0.0001f)
 
-        assertEquals(31_000L, vm.uiState.value.positionMs)
-    }
-
-    @Test
-    fun `volume slider changes local volume and sends SetVolume on release`() = runTest {
-        emit()
-        advanceUntilIdle()
-
-        vm.onVolumeChange(0.35f)
-        advanceUntilIdle()
-        assertEquals(0.35f, vm.uiState.value.volume, 0.0001f)
-        assertTrue(transport.sent.isEmpty())
-
-        vm.onVolumeChangeFinished(0.35f)
-        advanceUntilIdle()
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.SetVolume(0.35f)), transport.sent)
-        assertEquals(0.35f, engine.volumes.last(), 0.0001f)
-    }
-
-    @Test
-    fun `volume is clamped to zero and one`() = runTest {
-        emit()
-        advanceUntilIdle()
-
-        vm.onVolumeChange(-1f)
         vm.onVolumeChangeFinished(-1f)
-        vm.onVolumeChange(2f)
+        runCurrent()
+        assertEquals(0f, controller.state.value.volume, 0.0001f)
+        assertEquals(0f, vm.uiState.value.volume, 0.0001f)
+
         vm.onVolumeChangeFinished(2f)
-        advanceUntilIdle()
-
+        runCurrent()
+        assertEquals(1f, controller.state.value.volume, 0.0001f)
         assertEquals(1f, vm.uiState.value.volume, 0.0001f)
-        assertEquals(
-            listOf<PlaybackCommand>(PlaybackCommand.SetVolume(0f), PlaybackCommand.SetVolume(1f)),
-            transport.sent,
-        )
     }
 
     @Test
-    fun `shuffle toggles against the current snapshot`() = runTest {
-        emit()
-        advanceUntilIdle()
-        vm.onShuffleClick()
-        advanceUntilIdle()
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.SetShuffle(true)), transport.sent)
-
-        emit(PlaybackSnapshot(track = track, isPlaying = true, shuffle = true))
-        advanceUntilIdle()
-        vm.onShuffleClick()
-        advanceUntilIdle()
-        assertEquals(PlaybackCommand.SetShuffle(false), transport.sent.last())
-    }
-
-    @Test
-    fun `repeat cycles none to all to one to none`() = runTest {
-        emit(PlaybackSnapshot(track = track, repeatMode = RepeatMode.NONE))
-        advanceUntilIdle()
-
-        vm.onRepeatClick()
-        advanceUntilIdle()
-        assertEquals(PlaybackCommand.SetRepeat(RepeatMode.ALL), transport.sent.last())
-
-        emit(PlaybackSnapshot(track = track, repeatMode = RepeatMode.ALL))
-        advanceUntilIdle()
-        vm.onRepeatClick()
-        advanceUntilIdle()
-        assertEquals(PlaybackCommand.SetRepeat(RepeatMode.ONE), transport.sent.last())
-
-        emit(PlaybackSnapshot(track = track, repeatMode = RepeatMode.ONE))
-        advanceUntilIdle()
-        vm.onRepeatClick()
-        advanceUntilIdle()
-        assertEquals(PlaybackCommand.SetRepeat(RepeatMode.NONE), transport.sent.last())
-    }
-
-    @Test
-    fun `like and dislike send the current track video id`() = runTest {
-        emit()
-        advanceUntilIdle()
-
-        vm.onLikeClick()
-        vm.onDislikeClick()
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf<PlaybackCommand>(
-                PlaybackCommand.Like(track.videoId),
-                PlaybackCommand.Dislike(track.videoId),
-            ),
-            transport.sent,
-        )
-    }
-
-    @Test
-    fun `like dislike and radio do nothing without a current track`() = runTest {
-        emit(PlaybackSnapshot(track = null), QueueState())
-        advanceUntilIdle()
-
-        vm.onLikeClick()
-        vm.onDislikeClick()
-        vm.onRadioClick()
-        advanceUntilIdle()
-
-        assertTrue(transport.sent.isEmpty())
-    }
-
-    @Test
-    fun `radio click sends PlayRadio for the current track`() = runTest {
-        emit()
-        advanceUntilIdle()
-
-        vm.onRadioClick()
-        advanceUntilIdle()
-
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.PlayRadio(track.videoId)), transport.sent)
-    }
-
-    @Test
-    fun `mute toggles against the current snapshot`() = runTest {
-        emit()
-        advanceUntilIdle()
+    fun `mute click toggles controller muted`() = runTest {
+        val (controller, vm) = setup()
 
         vm.onMuteClick()
-        advanceUntilIdle()
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.SetMuted(true)), transport.sent)
+        runCurrent()
+        assertTrue(controller.state.value.muted)
+        assertTrue(vm.uiState.value.muted)
 
-        emit(PlaybackSnapshot(track = track, muted = true))
-        advanceUntilIdle()
         vm.onMuteClick()
-        advanceUntilIdle()
-        assertEquals(PlaybackCommand.SetMuted(false), transport.sent.last())
+        runCurrent()
+        assertFalse(controller.state.value.muted)
+        assertFalse(vm.uiState.value.muted)
     }
 
     @Test
-    fun `tapping a queue row plays that track at its index`() = runTest {
-        emit()
-        advanceUntilIdle()
+    fun `shuffle click toggles controller shuffle and queue`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onShuffleClick()
+        runCurrent()
+        assertTrue(controller.state.value.shuffle)
+        assertTrue(vm.uiState.value.shuffle)
+        assertEquals(track, controller.state.value.queue.first())
+        assertEquals(0, controller.state.value.currentIndex)
+
+        vm.onShuffleClick()
+        runCurrent()
+        assertFalse(controller.state.value.shuffle)
+        assertFalse(vm.uiState.value.shuffle)
+        assertEquals(queue, controller.state.value.queue)
+        assertEquals(0, controller.state.value.currentIndex)
+    }
+
+    @Test
+    fun `repeat click cycles NONE to ALL to ONE to NONE`() = runTest {
+        val (controller, vm) = setup()
+
+        assertEquals(RepeatMode.NONE, vm.uiState.value.repeatMode)
+        vm.onRepeatClick()
+        runCurrent()
+        assertEquals(RepeatMode.ALL, controller.state.value.repeatMode)
+        assertEquals(RepeatMode.ALL, vm.uiState.value.repeatMode)
+
+        vm.onRepeatClick()
+        runCurrent()
+        assertEquals(RepeatMode.ONE, controller.state.value.repeatMode)
+        assertEquals(RepeatMode.ONE, vm.uiState.value.repeatMode)
+
+        vm.onRepeatClick()
+        runCurrent()
+        assertEquals(RepeatMode.NONE, controller.state.value.repeatMode)
+        assertEquals(RepeatMode.NONE, vm.uiState.value.repeatMode)
+    }
+
+    @Test
+    fun `like click marks the track liked`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onLikeClick()
+        runCurrent()
+
+        assertEquals(listOf(track.videoId to true), trackRepository.setLikedCalls)
+        assertEquals(LikeStatus.LIKE, controller.state.value.likeStatus)
+        assertEquals(LikeStatus.LIKE, vm.uiState.value.likeStatus)
+        assertTrue(controller.state.value.track?.isLiked == true)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `like click failure uses LIKE_FAILED and keeps state unchanged`() = runTest {
+        val (controller, vm) = setup()
+        trackRepository.setLikedFailure = IllegalStateException()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onLikeClick()
+        runCurrent()
+
+        assertEquals(listOf(track.videoId to true), trackRepository.setLikedCalls)
+        assertEquals(NowPlayingViewModel.LIKE_FAILED, vm.uiState.value.error)
+        assertEquals(LikeStatus.INDIFFERENT, controller.state.value.likeStatus)
+        assertEquals(LikeStatus.INDIFFERENT, vm.uiState.value.likeStatus)
+        assertEquals(track, vm.uiState.value.track)
+    }
+
+    @Test
+    fun `queue track click plays the track at that index`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
 
         vm.onQueueTrackClick(1)
-        advanceUntilIdle()
+        runCurrent()
 
-        assertEquals(
-            listOf<PlaybackCommand>(PlaybackCommand.PlayTrack(secondTrack.videoId, index = 1)),
-            transport.sent,
-            )
+        assertEquals(secondTrack, controller.state.value.track)
+        assertEquals(1, controller.state.value.currentIndex)
+        assertEquals(secondTrack, vm.uiState.value.track)
+        assertEquals(1, vm.uiState.value.currentIndex)
+        assertEquals(secondTrack.videoId, engine.played.last().videoId)
+        assertNull(vm.uiState.value.error)
     }
 
     @Test
-    fun `a command while disconnected surfaces an error that can be dismissed`() = runTest {
-        emit()
-        advanceUntilIdle()
-        transport.connected = false
+    fun `queue track click with invalid index surfaces error without crashing`() = runTest {
+        val (controller, vm) = setup()
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+
+        vm.onQueueTrackClick(99)
+        runCurrent()
+
+        assertEquals(track, controller.state.value.track)
+        assertEquals(0, controller.state.value.currentIndex)
+        assertEquals("Invalid queue index: 99", vm.uiState.value.error)
+    }
+
+    @Test
+    fun `success clears a previous error`() = runTest {
+        val (controller, vm) = setup()
+        trackRepository.signedUrlResults[secondTrack.videoId] =
+            Result.failure(IllegalStateException("nope"))
+        controller.playTrack(track, queue, 0)
+        runCurrent()
 
         vm.onNextClick()
-        advanceUntilIdle()
+        runCurrent()
+        assertEquals("nope", vm.uiState.value.error)
 
-        assertEquals(NowPlayingViewModel.NOT_CONNECTED, vm.uiState.value.error)
-        assertTrue(transport.sent.isEmpty())
+        trackRepository.signedUrlResults.remove(secondTrack.videoId)
+        vm.onQueueTrackClick(0)
+        runCurrent()
+
+        assertNull(vm.uiState.value.error)
+        assertEquals(track, controller.state.value.track)
+        assertEquals(0, controller.state.value.currentIndex)
+    }
+
+    @Test
+    fun `error dismissed clears the error`() = runTest {
+        val (controller, vm) = setup()
+        trackRepository.signedUrlResults[secondTrack.videoId] =
+            Result.failure(IllegalStateException("nope"))
+        controller.playTrack(track, queue, 0)
+        runCurrent()
+        vm.onNextClick()
+        runCurrent()
+        assertEquals("nope", vm.uiState.value.error)
 
         vm.onErrorDismissed()
-        advanceUntilIdle()
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `a later successful command clears the stale error`() = runTest {
-        transport.connected = false
-        vm.onNextClick()
-        advanceUntilIdle()
-        assertEquals(NowPlayingViewModel.NOT_CONNECTED, vm.uiState.value.error)
-
-        transport.connected = true
-        vm.onNextClick()
-        advanceUntilIdle()
+        runCurrent()
 
         assertNull(vm.uiState.value.error)
-        assertEquals(PlaybackCommand.Next, transport.sent.last())
+        assertEquals(secondTrack, vm.uiState.value.track)
     }
 }

@@ -19,9 +19,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +38,8 @@ import com.ytmusic.remote.data.model.Playlist
 
 /**
  * Playlists tab: a grid of playlist cards plus a FAB that opens
- * [PlaylistEditorDialog]. Only create is available in the contract; rename,
- * metadata edits and delete have no server endpoint.
+ * [PlaylistEditorDialog]. Cards can be opened or deleted through
+ * [onDeleteClick]; the caller confirms deletion before removing the playlist.
  */
 @Composable
 fun PlaylistsScreen(
@@ -45,6 +47,7 @@ fun PlaylistsScreen(
     isLoading: Boolean,
     onPlaylistClick: (Playlist) -> Unit,
     onCreateClick: () -> Unit,
+    onDeleteClick: (Playlist) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -79,6 +82,7 @@ fun PlaylistsScreen(
                         PlaylistCard(
                             playlist = playlist,
                             onClick = { onPlaylistClick(playlist) },
+                            onDeleteClick = { onDeleteClick(playlist) },
                         )
                     }
                 }
@@ -100,6 +104,7 @@ fun PlaylistsScreen(
 private fun PlaylistCard(
     playlist: Playlist,
     onClick: () -> Unit,
+    onDeleteClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -127,6 +132,15 @@ private fun PlaylistCard(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(56.dp),
+                )
+            }
+            IconButton(
+                onClick = onDeleteClick,
+                modifier = Modifier.align(Alignment.TopEnd),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete playlist",
                 )
             }
         }

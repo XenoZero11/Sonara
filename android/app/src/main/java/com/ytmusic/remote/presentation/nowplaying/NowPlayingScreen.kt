@@ -33,14 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ytmusic.remote.presentation.nowplaying.components.AmbientBackground
-import com.ytmusic.remote.presentation.nowplaying.components.LikeDislikeButtons
+import com.ytmusic.remote.presentation.nowplaying.components.LikeButton
 import com.ytmusic.remote.presentation.nowplaying.components.PlaybackControls
 import com.ytmusic.remote.presentation.nowplaying.components.QueueSheet
 import com.ytmusic.remote.presentation.nowplaying.components.SeekBar
 import com.ytmusic.remote.presentation.nowplaying.components.TrackArtwork
 import com.ytmusic.remote.presentation.nowplaying.components.TrackMenu
 import com.ytmusic.remote.presentation.nowplaying.components.VolumeControl
-import com.ytmusic.remote.presentation.common.OfflineBanner
 
 @Composable
 fun NowPlayingScreen(
@@ -71,7 +70,6 @@ fun NowPlayingScreen(
                 )
                 TrackMenu(
                     enabled = state.hasTrack,
-                    onRadioClick = viewModel::onRadioClick,
                     onQueueClick = { showQueue = true },
                 )
             }
@@ -97,7 +95,7 @@ fun NowPlayingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = state.track?.artist ?: "Start playback on your desktop",
+                text = state.track?.artist ?: "Pick a song from your library",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -106,17 +104,12 @@ fun NowPlayingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (state.isOffline) {
-                OfflineBanner()
-            }
-
             Spacer(Modifier.height(16.dp))
 
-            LikeDislikeButtons(
+            LikeButton(
                 likeStatus = state.likeStatus,
                 enabled = state.hasTrack,
                 onLikeClick = viewModel::onLikeClick,
-                onDislikeClick = viewModel::onDislikeClick,
             )
 
             Spacer(Modifier.height(12.dp))

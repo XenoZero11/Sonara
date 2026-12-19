@@ -1,577 +1,613 @@
 package com.ytmusic.remote.presentation.search
 
-import com.ytmusic.remote.data.api.dto.ArtistDto
-import com.ytmusic.remote.data.api.dto.PlaylistDto
-import com.ytmusic.remote.data.api.dto.PlaylistsResponse
-import com.ytmusic.remote.data.api.dto.SearchResponse
-import com.ytmusic.remote.data.api.dto.TrackDto
-import com.ytmusic.remote.data.db.entities.SearchHistoryEntity
-import com.ytmusic.remote.data.model.ConnectionState
-import com.ytmusic.remote.data.model.PlaybackCommand
-import com.ytmusic.remote.data.repository.LibraryRepository
-import com.ytmusic.remote.data.repository.PlaylistRepository
-import com.ytmusic.remote.data.repository.SearchRepository
-import com.ytmusic.remote.domain.usecase.AddSearchHistoryUseCase
-import com.ytmusic.remote.domain.usecase.AddTracksToPlaylistUseCase
-import com.ytmusic.remote.domain.usecase.GetPlaylistsUseCase
-import com.ytmusic.remote.domain.usecase.GetSearchHistoryUseCase
-import com.ytmusic.remote.domain.usecase.SearchTracksUseCase
-import com.ytmusic.remote.domain.usecase.SendPlaybackCommandUseCase
-import com.ytmusic.remote.fake.FakeConnectionMonitor
-import com.ytmusic.remote.fake.FakePlaybackTransport
-import com.ytmusic.remote.fake.FakePlaylistDao
-import com.ytmusic.remote.fake.FakeSearchHistoryDao
-import com.ytmusic.remote.fake.FakeTrackDao
-import com.ytmusic.remote.fake.FakeYTMusicApi
+import com.ytmusic.remote.data.model.Playlist
+import com.ytmusic.remote.data.model.StreamSource
+import com.ytmusic.remote.data.model.Track
+import com.ytmusic.remote.fake.FakeAudioFocusHandle
+import com.ytmusic.remote.fake.FakeHistoryRepository
+import com.ytmusic.remote.fake.FakeMusicPlaylistRepository
+import com.ytmusic.remote.fake.FakePlaybackEngine
+import com.ytmusic.remote.fake.FakeTrackRepository
+import com.ytmusic.remote.playback.AudioFocusManager
+import com.ytmusic.remote.playback.ExoPlayerWrapper
+import com.ytmusic.remote.playback.PlayerController
 import com.ytmusic.remote.presentation.nowplaying.FakePlaybackServiceLauncher
 import com.ytmusic.remote.util.MainDispatcherRule
 import java.io.IOException
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
+/**
+ * State and playback behaviour of [SearchViewModel] over Supabase fakes.
+ *
+ * [PlayerController] is the real implementation wired to in-memory fakes.
+ * Its application-scope ticker never idles, so tests advance virtual time with
+ * `runCurrent()`/`advanceTimeBy()` and never call `advanceUntilIdle()`.
+ *
+ * The Main dispatcher is a [StandardTestDispatcher] sharing its scheduler with
+ * `runTest`, so the 300 ms debounce delay is virtual and controllable.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
 
+    private val testDispatcher = StandardTestDispatcher()
+
     @get:Rule
-    val mainRule = MainDispatcherRule()
+    val mainRule = MainDispatcherRule(testDispatcher)
 
-    private val api = FakeYTMusicApi()
-    private val trackDao = FakeTrackDao()
-    private val playlistDao = FakePlaylistDao()
-    private val historyDao = FakeSearchHistoryDao()
-    private val transport = FakePlaybackTransport()
+    private val engine = FakePlaybackEngine()
+    private val player = ExoPlayerWrapper(engine)
+    private val trackRepository = FakeTrackRepository()
+    private val playlistRepository = FakeMusicPlaylistRepository()
+    private val historyRepository = FakeHistoryRepository()
+    private val focusHandle = FakeAudioFocusHandle()
+    private val audioFocus = AudioFocusManager(focusHandle)
     private val launcher = FakePlaybackServiceLauncher()
-    private val connectionMonitor = FakeConnectionMonitor()
 
-    private val searchRepository = SearchRepository(api, trackDao, historyDao)
-    private val libraryRepository = LibraryRepository(api, trackDao, playlistDao)
-    private val playlistRepository = PlaylistRepository(api, trackDao, playlistDao)
+    private fun TestScope.newController(): PlayerController = PlayerController(
+        player = player,
+        trackRepository = trackRepository,
+        historyRepository = historyRepository,
+        audioFocus = audioFocus,
+        serviceLauncher = launcher,
+        random = Random(0),
+        scope = backgroundScope,
+    )
 
-    private lateinit var vm: SearchViewModel
+    private fun newViewModel(controller: PlayerController): SearchViewModel =
+        SearchViewModel(
+            trackRepository = trackRepository,
+            playlistRepository = playlistRepository,
+            playerController = controller,
+        )
 
-    private fun trackDto(videoId: String, title: String = "Song $videoId") = TrackDto(
+    private fun track(videoId: String, title: String = "Song $videoId"): Track = Track(
         videoId = videoId,
         title = title,
-        artists = listOf(ArtistDto("Artist $videoId")),
-        durationSeconds = 180,
+        artist = "Artist $videoId",
+        album = null,
+        durationMs = 180_000L,
     )
 
-    private fun searchResponse(vararg ids: String) = SearchResponse(
-        results = ids.map { trackDto(it) },
-        totalResults = ids.size,
+    private fun playlist(
+        playlistId: String = "PL1",
+        title: String = "Road Trip",
+    ): Playlist = Playlist(
+        playlistId = playlistId,
+        title = title,
+        description = null,
+        thumbnailUrl = null,
+        trackCount = 0,
+        isOwner = true,
     )
 
-    @Before
-    fun setUp() {
-        vm = SearchViewModel(
-            searchTracks = SearchTracksUseCase(searchRepository),
-            getSearchHistory = GetSearchHistoryUseCase(searchRepository),
-            addSearchHistory = AddSearchHistoryUseCase(searchRepository),
-            sendCommand = SendPlaybackCommandUseCase(transport),
-            getPlaylists = GetPlaylistsUseCase(libraryRepository),
-            addTracksToPlaylist = AddTracksToPlaylistUseCase(playlistRepository),
-            serviceLauncher = launcher,
-            connectionMonitor = connectionMonitor,
-        )
+    private fun TestScope.search(
+        viewModel: SearchViewModel,
+        query: String,
+    ) {
+        viewModel.onQueryChange(query)
+        advanceTimeBy(SearchViewModel.DEBOUNCE_MS)
+        runCurrent()
     }
 
-    private fun advanceDebounce() {
-        mainRule.dispatcher.scheduler.advanceTimeBy(300)
-        mainRule.dispatcher.scheduler.runCurrent()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+    private fun TestScope.openMenu(
+        viewModel: SearchViewModel,
+        track: Track,
+    ) {
+        viewModel.onResultLongClick(track)
+        runCurrent()
+    }
+
+    // --- initial state ---
+
+    @Test
+    fun `initial state is empty and shows suggestions`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(newController())
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.query)
+        assertTrue(state.results.isEmpty())
+        assertFalse(state.isLoading)
+        assertNull(state.error)
+        assertNull(state.menuTrack)
+        assertTrue(state.playlists.isEmpty())
+        assertNull(state.message)
+        assertTrue(state.showSuggestions)
+    }
+
+    // --- query change / debounce ---
+
+    @Test
+    fun `query change debounces 300ms before searching`() = runTest(testDispatcher) {
+        trackRepository.searchResults = listOf(track("A"))
+        val viewModel = newViewModel(newController())
+
+        viewModel.onQueryChange("song")
+        advanceTimeBy(299)
+        runCurrent()
+
+        assertTrue(trackRepository.searchTracksCalls.isEmpty())
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.results.isEmpty())
+
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(listOf("song"), trackRepository.searchTracksCalls)
+        assertEquals(listOf("A"), viewModel.uiState.value.results.map { it.videoId })
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
-    fun `socket disconnect turns on the offline flag`() {
-        connectionMonitor.set(ConnectionState.Disconnected)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        assertTrue(vm.uiState.value.isOffline)
+    fun `query change trims the query sent to the repository`() = runTest(testDispatcher) {
+        trackRepository.searchResults = listOf(track("A"))
+        val viewModel = newViewModel(newController())
 
-        connectionMonitor.set(ConnectionState.Connected)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        assertFalse(vm.uiState.value.isOffline)
+        search(viewModel, "  song  ")
+
+        assertEquals("  song  ", viewModel.uiState.value.query)
+        assertEquals(listOf("song"), trackRepository.searchTracksCalls)
     }
 
     @Test
-    fun `search debounces 300ms and returns results`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
+    fun `changing the query before the debounce only searches the final query`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("last"))
+            val viewModel = newViewModel(newController())
 
-        vm.onQueryChange("test")
-        mainRule.dispatcher.scheduler.advanceTimeBy(299)
-        mainRule.dispatcher.scheduler.runCurrent()
-        assertTrue(api.searchCalls.isEmpty())
-        assertTrue(vm.uiState.value.isLoading)
+            viewModel.onQueryChange("t")
+            advanceTimeBy(100)
+            runCurrent()
+            viewModel.onQueryChange("te")
+            advanceTimeBy(100)
+            runCurrent()
+            viewModel.onQueryChange("test")
+            advanceTimeBy(SearchViewModel.DEBOUNCE_MS)
+            runCurrent()
 
-        advanceDebounce()
-
-        assertEquals(
-            FakeYTMusicApi.SearchCall("test", "songs", 20, 1),
-            api.searchCalls.single(),
-        )
-        assertEquals(listOf("dQw4w9WgXcQ"), vm.uiState.value.results.map { it.videoId })
-        assertFalse(vm.uiState.value.isLoading)
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `rapid typing only searches the final query`() {
-        api.searchResponse = searchResponse("last")
-
-        vm.onQueryChange("t")
-        mainRule.dispatcher.scheduler.advanceTimeBy(100)
-        vm.onQueryChange("te")
-        mainRule.dispatcher.scheduler.advanceTimeBy(100)
-        vm.onQueryChange("test")
-        advanceDebounce()
-
-        assertEquals(listOf("test"), api.searchCalls.map { it.query })
-    }
-
-    @Test
-    fun `a blank query clears results and never reaches the server`() {
-        api.searchResponse = searchResponse("a")
-        vm.onQueryChange("a")
-        advanceDebounce()
-        assertEquals(1, vm.uiState.value.results.size)
-
-        vm.onQueryChange("   ")
-        advanceDebounce()
-
-        assertTrue(vm.uiState.value.results.isEmpty())
-        assertFalse(vm.uiState.value.isLoading)
-        assertEquals(1, api.searchCalls.size)
-    }
-
-    @Test
-    fun `a failed search with no cache surfaces an error instead of an empty result`() {
-        api.failure = IOException("Connection refused")
-
-        vm.onQueryChange("rick")
-        advanceDebounce()
-
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-        assertTrue(vm.uiState.value.results.isEmpty())
-        assertFalse(vm.uiState.value.isLoading)
-    }
-
-    @Test
-    fun `a failed search still shows cached matches`() {
-        api.searchResponse = searchResponse("good")
-        vm.onQueryChange("good")
-        advanceDebounce()
-
-        api.failure = IOException("Connection refused")
-        vm.onQueryChange("song good")
-        advanceDebounce()
-
-        assertEquals(listOf("good"), vm.uiState.value.results.map { it.videoId })
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `a failed artists search surfaces an error instead of cached songs`() {
-        api.searchResponse = searchResponse("good")
-        vm.onQueryChange("good")
-        advanceDebounce()
-
-        api.failure = IOException("Connection refused")
-        vm.onFilterChange(SearchFilter.ARTISTS)
-        advanceDebounce()
-
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-        assertTrue(vm.uiState.value.results.isEmpty())
-    }
-
-    @Test
-    fun `duplicate hits on page one are collapsed before they reach the list`() {
-        api.searchResponse = searchResponse("dup", "dup", "other")
-
-        vm.onQueryChange("dup")
-        advanceDebounce()
-
-        assertEquals(listOf("dup", "other"), vm.uiState.value.results.map { it.videoId })
-    }
-
-    @Test
-    fun `an explicitly submitted search is recorded in history`() {
-        api.searchResponse = searchResponse("a")
-
-        vm.onSearchSubmit("  rick astley  ")
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(listOf("rick astley"), historyDao.rows.keys.toList())
-        assertEquals(listOf("rick astley"), vm.uiState.value.history)
-    }
-
-    @Test
-    fun `a debounced auto search is not recorded in history`() {
-        api.searchResponse = searchResponse("a")
-
-        vm.onQueryChange("rick")
-        advanceDebounce()
-
-        assertEquals(listOf("rick"), api.searchCalls.map { it.query })
-        assertTrue(historyDao.rows.isEmpty())
-        assertTrue(vm.uiState.value.history.isEmpty())
-    }
-
-    @Test
-    fun `typing partial prefixes never pollutes the history`() {
-        api.searchResponse = searchResponse("a")
-
-        vm.onQueryChange("r")
-        mainRule.dispatcher.scheduler.advanceTimeBy(100)
-        vm.onQueryChange("ri")
-        mainRule.dispatcher.scheduler.advanceTimeBy(100)
-        vm.onQueryChange("ric")
-        advanceDebounce()
-
-        assertEquals(listOf("ric"), api.searchCalls.map { it.query })
-        assertTrue(historyDao.rows.isEmpty())
-    }
-
-    @Test
-    fun `tapping a history suggestion records it again in history`() {
-        api.searchResponse = searchResponse("a")
-
-        vm.onHistoryClick("rick")
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(listOf("rick"), historyDao.rows.keys.toList())
-    }
-
-    @Test
-    fun `a new query clears the previous results while it is loading`() {
-        api.searchResponse = searchResponse("old")
-        vm.onQueryChange("old")
-        advanceDebounce()
-        assertEquals(1, vm.uiState.value.results.size)
-
-        api.searchResponse = searchResponse("new")
-        vm.onQueryChange("new")
-
-        // Debounce has not elapsed yet: the old query's rows must be gone.
-        assertTrue(vm.uiState.value.results.isEmpty())
-        assertFalse(vm.uiState.value.hasMore)
-        assertTrue(vm.uiState.value.isLoading)
-    }
-
-    @Test
-    fun `a failed page one search clears the stale results and pagination`() {
-        api.searchResponse = searchResponse("old")
-        vm.onQueryChange("old")
-        advanceDebounce()
-        assertEquals(1, vm.uiState.value.results.size)
-
-        api.failure = IOException("Connection refused")
-        vm.onQueryChange("new")
-        advanceDebounce()
-
-        assertTrue(vm.uiState.value.results.isEmpty())
-        assertFalse(vm.uiState.value.hasMore)
-        assertFalse(vm.uiState.value.isLoading)
-        assertFalse(vm.uiState.value.isLoadingMore)
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-    }
-
-    @Test
-    fun `a failed load more keeps the existing results and stops further pages`() {
-        val page1 = (1..20).map { "p1_$it" }
-        api.searchResponsesByPage = mapOf(1 to searchResponse(*page1.toTypedArray()))
-
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        assertTrue(vm.uiState.value.hasMore)
-
-        api.failure = IOException("Connection refused")
-        vm.onLoadMore()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(20, vm.uiState.value.results.size)
-        assertFalse(vm.uiState.value.hasMore)
-        assertFalse(vm.uiState.value.isLoadingMore)
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-
-        // A further load-more attempt is refused: no third page is requested.
-        // The `failure` flag causes the second call to throw before it's recorded,
-        // so `api.searchCalls` only holds the first successful call.
-        vm.onLoadMore()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        assertEquals(listOf(1), api.searchCalls.map { it.page })
-    }
-
-    @Test
-    fun `recent searches are exposed as suggestions under an empty field`() {
-        kotlinx.coroutines.runBlocking {
-            historyDao.insert(SearchHistoryEntity("newer", 2_000))
-            historyDao.insert(SearchHistoryEntity("older", 1_000))
+            assertEquals(listOf("test"), trackRepository.searchTracksCalls)
+            assertEquals(listOf("last"), viewModel.uiState.value.results.map { it.videoId })
         }
-        vm = SearchViewModel(
-            searchTracks = SearchTracksUseCase(searchRepository),
-            getSearchHistory = GetSearchHistoryUseCase(searchRepository),
-            addSearchHistory = AddSearchHistoryUseCase(searchRepository),
-            sendCommand = SendPlaybackCommandUseCase(transport),
-            getPlaylists = GetPlaylistsUseCase(libraryRepository),
-            addTracksToPlaylist = AddTracksToPlaylistUseCase(playlistRepository),
-            serviceLauncher = launcher,
-            connectionMonitor = connectionMonitor,
+
+    @Test
+    fun `a blank query clears results without calling the repository`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("a"))
+            val viewModel = newViewModel(newController())
+            search(viewModel, "a")
+            assertEquals(1, viewModel.uiState.value.results.size)
+
+            viewModel.onQueryChange("   ")
+            advanceTimeBy(SearchViewModel.DEBOUNCE_MS)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.results.isEmpty())
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertTrue(viewModel.uiState.value.showSuggestions)
+            assertEquals(listOf("a"), trackRepository.searchTracksCalls)
+        }
+
+    @Test
+    fun `an old cancelled search does not overwrite newer results`() = runTest(testDispatcher) {
+        val oldGate = CompletableDeferred<Unit>()
+        trackRepository.searchTracksGate = oldGate
+        trackRepository.searchResults = listOf(track("old"))
+        val viewModel = newViewModel(newController())
+
+        search(viewModel, "old")
+        assertEquals(listOf("old"), trackRepository.searchTracksCalls)
+
+        trackRepository.searchTracksGate = null
+        trackRepository.searchResults = listOf(track("new"))
+        search(viewModel, "new")
+        assertEquals(listOf("old", "new"), trackRepository.searchTracksCalls)
+        assertEquals(listOf("new"), viewModel.uiState.value.results.map { it.videoId })
+
+        oldGate.complete(Unit)
+        runCurrent()
+
+        assertEquals("new", viewModel.uiState.value.query)
+        assertEquals(listOf("new"), viewModel.uiState.value.results.map { it.videoId })
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `a new query clears the previous error`() = runTest(testDispatcher) {
+        trackRepository.searchTracksFailure = IOException("offline")
+        val viewModel = newViewModel(newController())
+        search(viewModel, "bad")
+        assertEquals(SearchViewModel.SEARCH_FAILED, viewModel.uiState.value.error)
+
+        trackRepository.searchTracksFailure = null
+        trackRepository.searchResults = listOf(track("good"))
+        viewModel.onQueryChange("good")
+
+        assertNull(viewModel.uiState.value.error)
+        advanceTimeBy(SearchViewModel.DEBOUNCE_MS)
+        runCurrent()
+        assertEquals(listOf("good"), viewModel.uiState.value.results.map { it.videoId })
+    }
+
+    // --- submit ---
+
+    @Test
+    fun `submit searches immediately without waiting for the debounce`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"))
+            val viewModel = newViewModel(newController())
+
+            viewModel.onSearchSubmit("  song  ")
+            runCurrent()
+
+            assertEquals("  song  ", viewModel.uiState.value.query)
+            assertEquals(listOf("song"), trackRepository.searchTracksCalls)
+            assertEquals(listOf("A"), viewModel.uiState.value.results.map { it.videoId })
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `submitting a blank query clears results without calling the repository`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"))
+            val viewModel = newViewModel(newController())
+            search(viewModel, "song")
+
+            viewModel.onSearchSubmit("   ")
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.results.isEmpty())
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(listOf("song"), trackRepository.searchTracksCalls)
+        }
+
+    // --- results ---
+
+    @Test
+    fun `duplicate results are deduplicated by videoId`() = runTest(testDispatcher) {
+        trackRepository.searchResults = listOf(
+            track("dup", title = "First"),
+            track("dup", title = "Second"),
+            track("other"),
         )
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        val viewModel = newViewModel(newController())
 
-        assertEquals(listOf("newer", "older"), vm.uiState.value.history)
+        search(viewModel, "dup")
+
+        assertEquals(listOf("dup", "other"), viewModel.uiState.value.results.map { it.videoId })
+        assertEquals("First", viewModel.uiState.value.results.first().title)
     }
 
     @Test
-    fun `tapping a history suggestion searches immediately`() {
-        api.searchResponse = searchResponse("a")
+    fun `a failed search clears previous results and shows SEARCH_FAILED`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("good"))
+            val viewModel = newViewModel(newController())
+            search(viewModel, "good")
+            assertEquals(1, viewModel.uiState.value.results.size)
 
-        vm.onHistoryClick("rick")
+            trackRepository.searchTracksFailure = IOException("offline")
+            search(viewModel, "bad")
 
-        mainRule.dispatcher.scheduler.runCurrent()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertTrue(state.results.isEmpty())
+            assertFalse(state.isLoading)
+            assertEquals(SearchViewModel.SEARCH_FAILED, state.error)
+        }
 
-        assertEquals("rick", vm.uiState.value.query)
-        assertEquals(listOf("rick"), api.searchCalls.map { it.query })
-        assertEquals(listOf("a"), vm.uiState.value.results.map { it.videoId })
+    // --- result click / playback ---
+
+    @Test
+    fun `clicking a result plays it with the results as queue and the right index`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"), track("B"), track("C"))
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            search(viewModel, "song")
+            val results = viewModel.uiState.value.results
+
+            viewModel.onResultClick(results[1])
+            runCurrent()
+
+            val playback = controller.state.value
+            assertEquals(results[1], playback.track)
+            assertEquals(results, playback.queue)
+            assertEquals(1, playback.currentIndex)
+            assertTrue(playback.isPlaying)
+            assertEquals(
+                listOf(StreamSource("B", trackRepository.signedAudioUrl)),
+                engine.played,
+            )
+            assertEquals(listOf(results[1]), trackRepository.getSignedAudioUrlCalls)
+            assertEquals(listOf("B"), historyRepository.recordPlayCalls)
+            assertNull(viewModel.uiState.value.error)
+            assertNull(viewModel.uiState.value.menuTrack)
+        }
+
+    @Test
+    fun `clicking a result when results are empty plays a single-track queue`() =
+        runTest(testDispatcher) {
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            val clicked = track("Z")
+
+            viewModel.onResultClick(clicked)
+            runCurrent()
+
+            val playback = controller.state.value
+            assertEquals(clicked, playback.track)
+            assertEquals(listOf(clicked), playback.queue)
+            assertEquals(0, playback.currentIndex)
+            assertTrue(playback.isPlaying)
+            assertEquals(
+                listOf(StreamSource("Z", trackRepository.signedAudioUrl)),
+                engine.played,
+            )
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `clicking a result not in the results plays it at index zero of the results queue`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"), track("B"))
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            search(viewModel, "song")
+            val results = viewModel.uiState.value.results
+            val clicked = track("outside")
+
+            viewModel.onResultClick(clicked)
+            runCurrent()
+
+            val playback = controller.state.value
+            assertEquals(clicked, playback.track)
+            assertEquals(results, playback.queue)
+            assertEquals(0, playback.currentIndex)
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `clicking a result closes the menu and clears a previous error on success`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"))
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            search(viewModel, "song")
+            openMenu(viewModel, viewModel.uiState.value.results.single())
+            trackRepository.signedUrlResults["A"] = Result.failure(IllegalStateException("nope"))
+            viewModel.onResultClick(viewModel.uiState.value.results.single())
+            runCurrent()
+            assertEquals("nope", viewModel.uiState.value.error)
+            openMenu(viewModel, viewModel.uiState.value.results.single())
+
+            trackRepository.signedUrlResults.remove("A")
+            viewModel.onResultClick(viewModel.uiState.value.results.single())
+            runCurrent()
+
+            assertNull(viewModel.uiState.value.error)
+            assertNull(viewModel.uiState.value.menuTrack)
+        }
+
+    @Test
+    fun `a signed url failure shows the playback error and does not play`() =
+        runTest(testDispatcher) {
+            trackRepository.searchResults = listOf(track("A"))
+            trackRepository.signedUrlResults["A"] = Result.failure(
+                IllegalStateException("Signed URL unavailable"),
+            )
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            search(viewModel, "song")
+
+            viewModel.onResultClick(viewModel.uiState.value.results.single())
+            runCurrent()
+
+            assertEquals("Signed URL unavailable", viewModel.uiState.value.error)
+            assertNull(viewModel.uiState.value.menuTrack)
+            assertFalse(controller.state.value.isPlaying)
+            assertTrue(engine.played.isEmpty())
+            assertTrue(historyRepository.recordPlayCalls.isEmpty())
+        }
+
+    @Test
+    fun `a playback failure without a message falls back to PLAYBACK_FAILED`() =
+        runTest(testDispatcher) {
+            val controller = newController()
+            val viewModel = newViewModel(controller)
+            trackRepository.signedUrlResults["A"] = Result.failure(IllegalStateException())
+
+            viewModel.onResultClick(track("A"))
+            runCurrent()
+
+            assertEquals(SearchViewModel.PLAYBACK_FAILED, viewModel.uiState.value.error)
+            assertFalse(controller.state.value.isPlaying)
+        }
+
+    // --- long press / playlists ---
+
+    @Test
+    fun `long press selects the track and loads playlists`() = runTest(testDispatcher) {
+        val roadTrip = playlist()
+        playlistRepository.playlists += roadTrip
+        val viewModel = newViewModel(newController())
+        val track = track("A")
+
+        viewModel.onResultLongClick(track)
+        assertEquals(track, viewModel.uiState.value.menuTrack)
+        assertTrue(viewModel.uiState.value.playlists.isEmpty())
+
+        runCurrent()
+
+        assertEquals(track, viewModel.uiState.value.menuTrack)
+        assertEquals(listOf(roadTrip), viewModel.uiState.value.playlists)
+        assertEquals(1, playlistRepository.getPlaylistsCallCount)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
-    fun `changing the filter re-runs the search with that filter and resets to page one`() {
-        api.searchResponse = searchResponse("a")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        api.searchCalls.clear()
+    fun `long press resets previously loaded playlists while loading`() =
+        runTest(testDispatcher) {
+            val roadTrip = playlist()
+            playlistRepository.playlists += roadTrip
+            val viewModel = newViewModel(newController())
+            val first = track("A")
+            openMenu(viewModel, first)
+            assertEquals(listOf(roadTrip), viewModel.uiState.value.playlists)
 
-        vm.onFilterChange(SearchFilter.ALBUMS)
+            val gate = CompletableDeferred<Unit>()
+            playlistRepository.getPlaylistsGate = gate
+            val second = track("B")
+            viewModel.onResultLongClick(second)
 
-        mainRule.dispatcher.scheduler.runCurrent()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(second, viewModel.uiState.value.menuTrack)
+            assertTrue(viewModel.uiState.value.playlists.isEmpty())
 
-        assertEquals(SearchFilter.ALBUMS, vm.uiState.value.filter)
-        assertEquals(
-            FakeYTMusicApi.SearchCall("rick", "albums", 20, 1),
-            api.searchCalls.single(),
-        )
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(roadTrip), viewModel.uiState.value.playlists)
+        }
+
+    @Test
+    fun `a failed playlists load keeps the menu open and shows the error message`() =
+        runTest(testDispatcher) {
+            playlistRepository.getPlaylistsFailure = IOException("offline")
+            val viewModel = newViewModel(newController())
+            val track = track("A")
+
+            openMenu(viewModel, track)
+
+            assertEquals(track, viewModel.uiState.value.menuTrack)
+            assertTrue(viewModel.uiState.value.playlists.isEmpty())
+            assertEquals("offline", viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `a playlists load failure without a message falls back to PLAYLISTS_FAILED`() =
+        runTest(testDispatcher) {
+            playlistRepository.getPlaylistsFailure = IllegalStateException()
+            val viewModel = newViewModel(newController())
+            val track = track("A")
+
+            openMenu(viewModel, track)
+
+            assertEquals(track, viewModel.uiState.value.menuTrack)
+            assertEquals(SearchViewModel.PLAYLISTS_FAILED, viewModel.uiState.value.error)
+        }
+
+    // --- add to playlist ---
+
+    @Test
+    fun `adding to a playlist calls the repository closes the menu and confirms`() =
+        runTest(testDispatcher) {
+            playlistRepository.playlists += playlist("PL1", "Road Trip")
+            val viewModel = newViewModel(newController())
+            val track = track("A")
+            openMenu(viewModel, track)
+
+            viewModel.onAddToPlaylistClick("PL1")
+            runCurrent()
+
+            assertEquals(listOf("PL1" to "A"), playlistRepository.addTrackCalls)
+            assertNull(viewModel.uiState.value.menuTrack)
+            assertEquals("Added to Road Trip", viewModel.uiState.value.message)
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `adding to an unknown playlist uses the generic confirmation`() =
+        runTest(testDispatcher) {
+            val viewModel = newViewModel(newController())
+            openMenu(viewModel, track("A"))
+
+            viewModel.onAddToPlaylistClick("UNKNOWN")
+            runCurrent()
+
+            assertEquals(listOf("UNKNOWN" to "A"), playlistRepository.addTrackCalls)
+            assertNull(viewModel.uiState.value.menuTrack)
+            assertEquals("Added to playlist", viewModel.uiState.value.message)
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `a failed add closes the menu and shows ADD_FAILED without a message`() =
+        runTest(testDispatcher) {
+            playlistRepository.playlists += playlist("PL1", "Road Trip")
+            playlistRepository.addTrackFailure = IOException("offline")
+            val viewModel = newViewModel(newController())
+            openMenu(viewModel, track("A"))
+
+            viewModel.onAddToPlaylistClick("PL1")
+            runCurrent()
+
+            assertEquals(listOf("PL1" to "A"), playlistRepository.addTrackCalls)
+            assertNull(viewModel.uiState.value.menuTrack)
+            assertNull(viewModel.uiState.value.message)
+            assertEquals(SearchViewModel.ADD_FAILED, viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `adding without an open menu does nothing`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(newController())
+
+        viewModel.onAddToPlaylistClick("PL1")
+        runCurrent()
+
+        assertTrue(playlistRepository.addTrackCalls.isEmpty())
+        assertNull(viewModel.uiState.value.message)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    // --- dismiss handlers ---
+
+    @Test
+    fun `onMenuDismissed clears the selected track`() = runTest(testDispatcher) {
+        playlistRepository.playlists += playlist()
+        val viewModel = newViewModel(newController())
+        openMenu(viewModel, track("A"))
+        assertEquals("A", viewModel.uiState.value.menuTrack?.videoId)
+
+        viewModel.onMenuDismissed()
+
+        assertNull(viewModel.uiState.value.menuTrack)
     }
 
     @Test
-    fun `changing the filter with a blank query does not search`() {
-        vm.onFilterChange(SearchFilter.VIDEOS)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+    fun `onErrorDismissed clears the error`() = runTest(testDispatcher) {
+        trackRepository.searchTracksFailure = IOException("offline")
+        val viewModel = newViewModel(newController())
+        search(viewModel, "bad")
+        assertEquals(SearchViewModel.SEARCH_FAILED, viewModel.uiState.value.error)
 
-        assertEquals(SearchFilter.VIDEOS, vm.uiState.value.filter)
-        assertTrue(api.searchCalls.isEmpty())
+        viewModel.onErrorDismissed()
+
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
-    fun `tapping a result sends PlayTrack and starts the playback service`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        vm.onQueryChange("rick")
-        advanceDebounce()
+    fun `onMessageDismissed clears the message`() = runTest(testDispatcher) {
+        playlistRepository.playlists += playlist("PL1", "Road Trip")
+        val viewModel = newViewModel(newController())
+        openMenu(viewModel, track("A"))
+        viewModel.onAddToPlaylistClick("PL1")
+        runCurrent()
+        assertEquals("Added to Road Trip", viewModel.uiState.value.message)
 
-        vm.onResultClick(vm.uiState.value.results.single())
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onMessageDismissed()
 
-        assertEquals(
-            listOf<PlaybackCommand>(PlaybackCommand.PlayTrack("dQw4w9WgXcQ")),
-            transport.sent,
-        )
-        assertEquals(1, launcher.starts)
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `playing while offline surfaces an error and does not start the service`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        transport.connected = false
-
-        vm.onResultClick(vm.uiState.value.results.single())
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(SearchViewModel.NOT_CONNECTED, vm.uiState.value.error)
-        assertTrue(transport.sent.isEmpty())
-        assertEquals(0, launcher.starts)
-    }
-
-    @Test
-    fun `a dismissible error clears when dismissed`() {
-        api.failure = IOException("Connection refused")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-
-        vm.onErrorDismissed()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertNull(vm.uiState.value.error)
-    }
-
-    @Test
-    fun `a full first page allows loading more and scroll loads and appends page two`() {
-        val page1 = (1..20).map { "p1_$it" }
-        val page2 = (21..25).map { "p2_$it" }
-        api.searchResponsesByPage = mapOf(
-            1 to searchResponse(*page1.toTypedArray()),
-            2 to searchResponse(*page2.toTypedArray()),
-        )
-
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        assertTrue(vm.uiState.value.hasMore)
-
-        vm.onLoadMore()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(listOf(1, 2), api.searchCalls.map { it.page })
-        assertEquals(25, vm.uiState.value.results.size)
-        assertEquals("p2_25", vm.uiState.value.results.last().videoId)
-        assertFalse(vm.uiState.value.hasMore)
-    }
-
-    @Test
-    fun `a short page means there is nothing more to load`() {
-        api.searchResponse = searchResponse("a", "b")
-
-        vm.onQueryChange("rick")
-        advanceDebounce()
-
-        assertFalse(vm.uiState.value.hasMore)
-        vm.onLoadMore()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        assertEquals(listOf(1), api.searchCalls.map { it.page })
-    }
-
-    @Test
-    fun `a blank query has nothing more to load`() {
-        vm.onLoadMore()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        assertTrue(api.searchCalls.isEmpty())
-    }
-
-    @Test
-    fun `long press selects the track and loads playlists for the add-to-playlist menu`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        api.playlistsResponse = PlaylistsResponse(
-            playlists = listOf(PlaylistDto(playlistId = "PL1", title = "Road Trip", isOwner = true)),
-        )
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        val track = vm.uiState.value.results.single()
-
-        vm.onResultLongClick(track)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(track, vm.uiState.value.menuTrack)
-        assertEquals(listOf("PL1"), vm.uiState.value.playlists.map { it.playlistId })
-    }
-
-    @Test
-    fun `choosing a playlist adds the track and confirms with a message`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        api.playlistsResponse = PlaylistsResponse(
-            playlists = listOf(PlaylistDto(playlistId = "PL1", title = "Road Trip", isOwner = true)),
-        )
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        vm.onResultLongClick(vm.uiState.value.results.single())
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        vm.onAddToPlaylistClick("PL1")
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        val call = api.addCalls.single()
-        assertEquals("PL1", call.first)
-        assertEquals(listOf("dQw4w9WgXcQ"), call.second.videoIds)
-        assertNotNull(vm.uiState.value.message)
-        assertTrue(vm.uiState.value.message!!.contains("Road Trip"))
-        assertNull(vm.uiState.value.menuTrack)
-    }
-
-    @Test
-    fun `a failed add-to-playlist surfaces an error instead of a success message`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        api.playlistsResponse = PlaylistsResponse(
-            playlists = listOf(PlaylistDto(playlistId = "PL1", title = "Road Trip", isOwner = true)),
-        )
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        vm.onResultLongClick(vm.uiState.value.results.single())
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-        api.failure = IOException("Connection refused")
-
-        vm.onAddToPlaylistClick("PL1")
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertNotNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.message)
-    }
-
-    @Test
-    fun `a failed playlist load surfaces an error instead of an empty menu`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        val track = vm.uiState.value.results.single()
-        api.failure = IOException("Connection refused")
-
-        vm.onResultLongClick(track)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(track, vm.uiState.value.menuTrack)
-        assertTrue(vm.uiState.value.playlists.isEmpty())
-        assertEquals(SearchViewModel.NOT_CONNECTED, vm.uiState.value.error)
-    }
-
-    @Test
-    fun `playing radio from the context menu sends PlayRadio for that track`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        val track = vm.uiState.value.results.single()
-        vm.onResultLongClick(track)
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        vm.onRadioClick()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(listOf<PlaybackCommand>(PlaybackCommand.PlayRadio("dQw4w9WgXcQ")), transport.sent)
-        assertNull(vm.uiState.value.menuTrack)
-    }
-
-    @Test
-    fun `dismissing the context menu clears the selected track`() {
-        api.searchResponse = searchResponse("dQw4w9WgXcQ")
-        vm.onQueryChange("rick")
-        advanceDebounce()
-        vm.onResultLongClick(vm.uiState.value.results.single())
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        vm.onMenuDismissed()
-        mainRule.dispatcher.scheduler.advanceUntilIdle()
-
-        assertNull(vm.uiState.value.menuTrack)
-    }
-
-    @Test
-    fun `a new query clears the previous error`() {
-        api.failure = IOException("Connection refused")
-        vm.onQueryChange("bad")
-        advanceDebounce()
-        assertEquals(SearchViewModel.SEARCH_FAILED, vm.uiState.value.error)
-
-        api.failure = null
-        api.searchResponse = searchResponse("good")
-        vm.onQueryChange("good")
-        advanceDebounce()
-
-        assertNull(vm.uiState.value.error)
-        assertEquals(listOf("good"), vm.uiState.value.results.map { it.videoId })
+        assertNull(viewModel.uiState.value.message)
     }
 }
