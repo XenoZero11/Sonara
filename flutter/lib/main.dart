@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sonara/app.dart';
 import 'package:sonara/core/config/supabase_config.dart';
 import 'package:sonara/core/providers.dart';
-import 'package:sonara/core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +26,7 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         supabaseConfigProvider.overrideWithValue(config),
       ],
-      child: const SonaraApp(theme: AppTheme.youtubeMusic),
+      child: const SonaraApp(),
     ),
   );
 }
