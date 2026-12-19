@@ -7,6 +7,7 @@ import 'package:sonara/core/navigation/placeholder_screen.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
+import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/player/presentation/now_playing_screen.dart';
 
 GoRouter createAppRouter({
@@ -31,10 +32,7 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: '/library',
-                builder: (_, _) => const PlaceholderScreen(
-                  title: 'Library',
-                  keyName: 'library',
-                ),
+                builder: (_, _) => const LibraryScreen(),
                 routes: [
                   GoRoute(
                     path: 'upload',

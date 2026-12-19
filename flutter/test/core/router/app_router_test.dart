@@ -12,6 +12,12 @@ import 'package:sonara/features/auth/domain/auth_gateway.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
+import 'package:sonara/features/history/presentation/history_providers.dart';
+import 'package:sonara/features/library/presentation/library_providers.dart';
+import 'package:sonara/features/library/presentation/library_screen.dart';
+import 'package:sonara/features/player/presentation/player_providers.dart';
+
+import '../../features/player/support/player_fakes.dart';
 
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({this.session});
@@ -61,12 +67,18 @@ Future<ProviderContainer> pumpApp(
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final fakeGateway = gateway ?? FakeAuthGateway(session: session);
+  final engine = FakePlaybackEngine();
+  addTearDown(engine.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         supabaseConfigProvider.overrideWithValue(_configured),
         authGatewayProvider.overrideWithValue(fakeGateway),
+        playbackEngineProvider.overrideWithValue(engine),
+        trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),
+        playlistRepositoryProvider.overrideWithValue(FakePlaylistRepository()),
+        historyRepositoryProvider.overrideWithValue(FakeHistoryRepository()),
       ],
       child: const SonaraApp(),
     ),
@@ -100,7 +112,8 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpApp(tester, session: signedIn);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('screen-library')), findsOneWidget);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('screen-library')), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
       for (final label in [
         'Library',
@@ -163,7 +176,7 @@ void main() {
 
     gateway.currentSessionCompleter!.complete(signedIn);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('screen-library')), findsOneWidget);
+    expect(find.byType(LibraryScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 }

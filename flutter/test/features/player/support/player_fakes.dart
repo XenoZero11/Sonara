@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:sonara/features/history/domain/history_entry.dart';
 import 'package:sonara/features/history/domain/history_repository.dart';
+import 'package:sonara/features/library/domain/playlist.dart';
+import 'package:sonara/features/library/domain/playlist_repository.dart';
 import 'package:sonara/features/library/domain/track.dart';
 import 'package:sonara/features/library/domain/track_repository.dart';
 import 'package:sonara/features/player/domain/playback_engine.dart';
@@ -127,9 +129,19 @@ class FakeTrackRepository implements TrackRepository {
   final List<List<Track>> signedAudioUrlsCalls = [];
   final List<Track> signedAudioUrlCalls = [];
   final List<(String, bool)> setLikedCalls = [];
+  final List<Track> deletedTracks = [];
+  List<Track> tracks = [];
+  List<Track> liked = [];
   Completer<void>? blockNextUrls;
+  Completer<void>? blockNextGetTracks;
   Object? urlsError;
   bool failLike = false;
+  bool failSetLiked = false;
+  bool failGetTracks = false;
+  bool failGetLikedTracks = false;
+  bool failDeleteTrack = false;
+  int getTracksCalls = 0;
+  int getLikedTracksCalls = 0;
 
   @override
   Future<Map<String, String>> getSignedAudioUrls(List<Track> tracks) async {
@@ -159,11 +171,20 @@ class FakeTrackRepository implements TrackRepository {
   @override
   Future<void> setLiked(String trackId, bool liked) async {
     setLikedCalls.add((trackId, liked));
-    if (failLike) throw Exception('like failed');
+    if (failLike || failSetLiked) throw Exception('like failed');
   }
 
   @override
-  Future<List<Track>> getTracks() async => [];
+  Future<List<Track>> getTracks() async {
+    getTracksCalls++;
+    final gate = blockNextGetTracks;
+    if (gate != null) {
+      blockNextGetTracks = null;
+      await gate.future;
+    }
+    if (failGetTracks) throw Exception('getTracks failed');
+    return List<Track>.of(tracks);
+  }
 
   @override
   Future<List<Track>> searchTracks(String query) async => [];
@@ -173,10 +194,81 @@ class FakeTrackRepository implements TrackRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> deleteTrack(Track track) async {}
+  Future<void> deleteTrack(Track track) async {
+    if (failDeleteTrack) throw Exception('deleteTrack failed');
+    deletedTracks.add(track);
+  }
 
   @override
-  Future<List<Track>> getLikedTracks() async => [];
+  Future<List<Track>> getLikedTracks() async {
+    getLikedTracksCalls++;
+    if (failGetLikedTracks) throw Exception('getLikedTracks failed');
+    return List<Track>.of(liked);
+  }
+}
+
+class FakePlaylistRepository implements PlaylistRepository {
+  List<Playlist> playlists = [];
+  final List<(String, String?)> createCalls = [];
+  final List<String> deleteCalls = [];
+  int getPlaylistsCalls = 0;
+  bool failGetPlaylists = false;
+  bool failCreate = false;
+  bool failDelete = false;
+  int _nextId = 1;
+
+  @override
+  Future<List<Playlist>> getPlaylists() async {
+    getPlaylistsCalls++;
+    if (failGetPlaylists) throw Exception('getPlaylists failed');
+    return List<Playlist>.of(playlists);
+  }
+
+  @override
+  Future<List<Track>> getPlaylistTracks(String playlistId) async => [];
+
+  String _newId() {
+    while (playlists.any((playlist) => playlist.playlistId == 'p$_nextId')) {
+      _nextId++;
+    }
+    return 'p${_nextId++}';
+  }
+
+  @override
+  Future<Playlist> createPlaylist(String name, String? description) async {
+    createCalls.add((name, description));
+    if (failCreate) throw Exception('createPlaylist failed');
+    final trimmedDescription = description?.trim();
+    final playlist = Playlist(
+      playlistId: _newId(),
+      title: name.trim(),
+      description: trimmedDescription == null || trimmedDescription.isEmpty
+          ? null
+          : trimmedDescription,
+      trackCount: 0,
+    );
+    playlists.insert(0, playlist);
+    return playlist;
+  }
+
+  @override
+  Future<void> deletePlaylist(String playlistId) async {
+    deleteCalls.add(playlistId);
+    if (failDelete) throw Exception('deletePlaylist failed');
+    playlists.removeWhere((playlist) => playlist.playlistId == playlistId);
+  }
+
+  @override
+  Future<void> addTrack(String playlistId, String trackId) async {}
+
+  @override
+  Future<void> removeTrack(String playlistId, String trackId) async {}
+
+  @override
+  Future<void> reorderTracks(
+    String playlistId,
+    List<String> orderedTrackIds,
+  ) async {}
 }
 
 class FakeHistoryRepository implements HistoryRepository {
