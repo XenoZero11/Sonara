@@ -7,6 +7,7 @@ import 'package:sonara/core/navigation/placeholder_screen.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
+import 'package:sonara/features/player/presentation/now_playing_screen.dart';
 
 GoRouter createAppRouter({
   required Listenable refreshListenable,
@@ -57,10 +58,7 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: '/playing',
-                builder: (_, _) => const PlaceholderScreen(
-                  title: 'Playing',
-                  keyName: 'playing',
-                ),
+                builder: (_, _) => const NowPlayingScreen(),
               ),
             ],
           ),
