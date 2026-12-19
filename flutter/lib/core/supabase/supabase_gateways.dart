@@ -179,6 +179,31 @@ class SupabasePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
   }
 }
 
+class SupabaseHistoryRemoteDataSource implements HistoryRemoteDataSource {
+  SupabaseHistoryRemoteDataSource(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<void> insertPlayHistory(String userId, String trackId) async {
+    await _client.from('play_history').insert({
+      'user_id': userId,
+      'track_id': trackId,
+    });
+  }
+
+  @override
+  Future<List<HistoryRow>> listPlayHistory(String userId, int limit) async {
+    final data = await _client
+        .from('play_history')
+        .select('track_id, played_at')
+        .eq('user_id', userId)
+        .order('played_at', ascending: false)
+        .limit(limit);
+    return data.map(HistoryRow.fromMap).toList();
+  }
+}
+
 class SupabaseStorageGateway implements StorageGateway {
   SupabaseStorageGateway(this._client);
 

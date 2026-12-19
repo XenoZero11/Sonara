@@ -38,6 +38,11 @@ abstract class PlaylistRemoteDataSource {
   );
 }
 
+abstract class HistoryRemoteDataSource {
+  Future<void> insertPlayHistory(String userId, String trackId);
+  Future<List<HistoryRow>> listPlayHistory(String userId, int limit);
+}
+
 abstract class StorageGateway {
   Future<void> upload({
     required String bucket,
