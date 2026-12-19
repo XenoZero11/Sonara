@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_exception.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../domain/track.dart';
 import 'playlist_detail_controller.dart';
 
@@ -19,6 +18,8 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
   List<Track>? _tracks;
   bool _loading = true;
   String? _error;
+  String? _feedback;
+  bool _feedbackIsError = false;
 
   @override
   void initState() {
@@ -48,11 +49,17 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
     setState(() {
       _loading = true;
       _error = null;
+      _feedback = null;
+      _feedbackIsError = false;
     });
     _load();
   }
 
   Future<void> _add(Track track) async {
+    setState(() {
+      _feedback = null;
+      _feedbackIsError = false;
+    });
     try {
       await widget.controller.addTrack(track);
       if (!mounted) return;
@@ -61,19 +68,38 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
           for (final entry in _tracks ?? const <Track>[])
             if (entry.videoId != track.videoId) entry,
         ];
+        _feedback = 'Added to playlist';
+        _feedbackIsError = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Added to playlist')),
-      );
     } catch (e) {
       if (!mounted) return;
-      showErrorMessage(
-        context,
-        e is AppException
+      setState(() {
+        _feedback = e is AppException
             ? e.message
-            : 'Could not add the track to this playlist.',
-      );
+            : 'Could not add the track to this playlist.';
+        _feedbackIsError = true;
+      });
     }
+  }
+
+  Widget _buildFeedback(BuildContext context, String message, bool isError) {
+    final scheme = Theme.of(context).colorScheme;
+    final background = isError
+        ? scheme.errorContainer
+        : scheme.secondaryContainer;
+    final foreground = isError
+        ? scheme.onErrorContainer
+        : scheme.onSecondaryContainer;
+    return Container(
+      key: const Key('add-song-feedback'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(message, style: TextStyle(color: foreground)),
+    );
   }
 
   Widget _buildContent(BuildContext context) {
@@ -153,6 +179,8 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
           children: [
             Text('Add songs', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
+            if (_feedback != null)
+              _buildFeedback(context, _feedback!, _feedbackIsError),
             Flexible(child: _buildContent(context)),
           ],
         ),

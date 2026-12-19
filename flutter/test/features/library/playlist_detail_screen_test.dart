@@ -22,6 +22,25 @@ Track track(String id) {
   );
 }
 
+void expectFeedbackVisibleInSheet(WidgetTester tester, String message) {
+  final sheet = find.byType(BottomSheet);
+  expect(sheet, findsOneWidget);
+  final feedback = find.descendant(
+    of: sheet,
+    matching: find.text(message),
+  );
+  expect(feedback, findsOneWidget, reason: 'feedback must be inside BottomSheet');
+  expect(feedback.hitTestable(), findsOneWidget);
+
+  final sheetRect = tester.getRect(sheet);
+  final feedbackRect = tester.getRect(feedback);
+  final screenSize = tester.view.physicalSize / tester.view.devicePixelRatio;
+  expect(sheetRect.contains(feedbackRect.center), isTrue);
+  expect(feedbackRect.top, greaterThanOrEqualTo(0));
+  expect(feedbackRect.bottom, lessThanOrEqualTo(screenSize.height));
+  expect(feedbackRect.bottom, lessThanOrEqualTo(sheetRect.bottom));
+}
+
 void main() {
   late FakePlaybackEngine engine;
   late FakeTrackRepository trackRepo;
@@ -250,7 +269,8 @@ void main() {
 
       expect(playlistRepo.addTrackCalls.single, ('p1', 'c'));
       expect(playlistRepo.getPlaylistTracksCalls, 2);
-      expect(find.text('Added to playlist'), findsOneWidget);
+      expectFeedbackVisibleInSheet(tester, 'Added to playlist');
+      expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.byKey(const Key('add-song-c')), findsNothing);
       expect(find.byKey(const Key('add-song-d')), findsOneWidget);
       expect(
@@ -300,7 +320,7 @@ void main() {
     expect(find.byKey(const Key('add-song-c')), findsOneWidget);
   });
 
-  testWidgets('Add songs add failure keeps row and shows error snackbar', (
+  testWidgets('Add songs add failure keeps row and shows inline error feedback', (
     tester,
   ) async {
     playlistRepo.playlistTracks = [track('a')];
@@ -315,7 +335,12 @@ void main() {
     await tester.tap(find.byKey(const Key('add-song-c')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Could not add the track to this playlist.'), findsOneWidget);
+    expect(playlistRepo.addTrackCalls.single, ('p1', 'c'));
+    expectFeedbackVisibleInSheet(
+      tester,
+      'Could not add the track to this playlist.',
+    );
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byKey(const Key('add-song-c')), findsOneWidget);
   });
 
