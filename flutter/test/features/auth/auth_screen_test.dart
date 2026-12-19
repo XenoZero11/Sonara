@@ -12,6 +12,7 @@ import 'package:sonara/features/auth/presentation/auth_screen.dart';
 
 class FakeAuthGateway implements AuthGateway {
   AuthSession? session;
+  Completer<AuthSession?>? currentSessionCompleter;
   int currentSessionCalls = 0;
 
   Object? signInError;
@@ -27,6 +28,8 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<AuthSession?> currentSession() async {
     currentSessionCalls++;
+    final pending = currentSessionCompleter;
+    if (pending != null) return pending.future;
     return session;
   }
 
@@ -65,6 +68,7 @@ Future<void> pumpAuthScreen(
   WidgetTester tester, {
   required FakeAuthGateway gateway,
   SupabaseConfig config = _configured,
+  bool settle = true,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -75,6 +79,11 @@ Future<void> pumpAuthScreen(
       child: const MaterialApp(home: AuthScreen()),
     ),
   );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 }
 
 ProviderContainer containerOf(WidgetTester tester) {
@@ -89,6 +98,18 @@ void main() {
 
   setUp(() {
     gateway = FakeAuthGateway();
+  });
+
+  testWidgets('shows spinner while session state is loading', (tester) async {
+    gateway.currentSessionCompleter = Completer<AuthSession?>();
+    await pumpAuthScreen(tester, gateway: gateway, settle: false);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('email-field')), findsNothing);
+
+    gateway.currentSessionCompleter!.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const Key('email-field')), findsOneWidget);
   });
 
   testWidgets('renders title, tagline, tabs, and fields', (tester) async {

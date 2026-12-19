@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sonara/core/config/supabase_config.dart';
 import 'package:sonara/core/errors/friendly_error.dart';
 import 'package:sonara/core/providers.dart';
+import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 
 enum _AuthMode { signIn, signUp }
@@ -94,6 +95,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sessionState = ref.watch(sessionControllerProvider);
+    if (sessionState is AuthLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final configured = ref.watch(supabaseConfigProvider).isConfigured;
     final theme = Theme.of(context);
     final error = _error;

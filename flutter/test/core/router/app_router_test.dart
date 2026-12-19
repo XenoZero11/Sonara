@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sonara/app.dart';
+import 'package:sonara/core/config/supabase_config.dart';
+import 'package:sonara/core/providers.dart';
+import 'package:sonara/core/router/app_router.dart';
+import 'package:sonara/features/auth/domain/auth_gateway.dart';
+import 'package:sonara/features/auth/domain/auth_models.dart';
+import 'package:sonara/features/auth/presentation/auth_providers.dart';
+import 'package:sonara/features/auth/presentation/auth_screen.dart';
+
+class FakeAuthGateway implements AuthGateway {
+  FakeAuthGateway({this.session});
+
+  AuthSession? session;
+  Completer<AuthSession?>? currentSessionCompleter;
+  int currentSessionCalls = 0;
+  int signOutCalls = 0;
+
+  @override
+  Future<AuthSession?> currentSession() async {
+    currentSessionCalls++;
+    final pending = currentSessionCompleter;
+    if (pending != null) return pending.future;
+    return session;
+  }
+
+  @override
+  Future<AuthUser> signIn(String email, String password) async {
+    return AuthUser(userId: 'u1', email: email);
+  }
+
+  @override
+  Future<AuthUser> signUp(String email, String password) async {
+    return AuthUser(userId: 'u1', email: email);
+  }
+
+  @override
+  Future<void> signOut() async {
+    signOutCalls++;
+    session = null;
+  }
+}
+
+const _configured = SupabaseConfig(
+  url: 'https://example.supabase.co',
+  anonKey: 'anon-key',
+);
+
+const signedIn = AuthSession(userId: 'u1', email: 'demo@sonara.app');
+
+Future<ProviderContainer> pumpApp(
+  WidgetTester tester, {
+  AuthSession? session,
+  FakeAuthGateway? gateway,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final fakeGateway = gateway ?? FakeAuthGateway(session: session);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        supabaseConfigProvider.overrideWithValue(_configured),
+        authGatewayProvider.overrideWithValue(fakeGateway),
+      ],
+      child: const SonaraApp(),
+    ),
+  );
+  return ProviderScope.containerOf(
+    tester.element(find.byType(SonaraApp)),
+    listen: false,
+  );
+}
+
+Finder navLabel(String label) {
+  return find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  );
+}
+
+void main() {
+  testWidgets('signed out user is redirected to AuthScreen', (tester) async {
+    await pumpApp(tester, session: null);
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets(
+    'signed in user lands on /library with 5 single-line labels at 360dp',
+    (tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await pumpApp(tester, session: signedIn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-library')), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      for (final label in [
+        'Library',
+        'Playing',
+        'Search',
+        'History',
+        'Settings',
+      ]) {
+        expect(navLabel(label), findsOneWidget);
+        expect(
+          tester.getSize(navLabel(label)).height,
+          lessThan(20),
+          reason: '$label must not wrap',
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'tabs switch branches and nested library routes keep the bottom bar',
+    (tester) async {
+      final container = await pumpApp(tester, session: signedIn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nav-search')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-search')), findsOneWidget);
+      container.read(routerProvider).go('/library/upload');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-upload')), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      container.read(routerProvider).go('/library/playlists/p1');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('screen-playlist-detail')),
+        findsOneWidget,
+      );
+      expect(find.byType(NavigationBar), findsOneWidget);
+    },
+  );
+
+  testWidgets('signOut redirects back to AuthScreen', (tester) async {
+    final container = await pumpApp(tester, session: signedIn);
+    await tester.pumpAndSettle();
+    await container.read(sessionControllerProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('auth loading shows spinner on login route then redirects', (
+    tester,
+  ) async {
+    final gateway = FakeAuthGateway()
+      ..currentSessionCompleter = Completer<AuthSession?>();
+    await pumpApp(tester, gateway: gateway);
+    await tester.pump();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    gateway.currentSessionCompleter!.complete(signedIn);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-library')), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+}
