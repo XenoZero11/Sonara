@@ -10,6 +10,7 @@ import 'package:sonara/features/auth/presentation/auth_screen.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/now_playing_screen.dart';
+import 'package:sonara/features/upload/presentation/upload_screen.dart';
 
 GoRouter createAppRouter({
   required Listenable refreshListenable,
@@ -37,10 +38,7 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'upload',
-                    builder: (_, _) => const PlaceholderScreen(
-                      title: 'Upload',
-                      keyName: 'upload',
-                    ),
+                    builder: (_, _) => const UploadScreen(),
                   ),
                   GoRoute(
                     path: 'playlists/:id',

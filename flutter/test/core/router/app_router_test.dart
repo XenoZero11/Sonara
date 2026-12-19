@@ -18,8 +18,11 @@ import 'package:sonara/features/library/presentation/library_providers.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/player_providers.dart';
+import 'package:sonara/features/upload/presentation/upload_providers.dart';
+import 'package:sonara/features/upload/presentation/upload_screen.dart';
 
 import '../../features/player/support/player_fakes.dart';
+import '../../features/upload/support/upload_fakes.dart';
 
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({this.session});
@@ -83,6 +86,7 @@ Future<ProviderContainer> pumpApp(
         trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),
         playlistRepositoryProvider.overrideWithValue(playlistRepo),
         historyRepositoryProvider.overrideWithValue(FakeHistoryRepository()),
+        mediaFileReaderProvider.overrideWithValue(FakeMediaFileReader()),
       ],
       child: const SonaraApp(),
     ),
@@ -146,7 +150,8 @@ void main() {
       expect(find.byKey(const ValueKey('screen-search')), findsOneWidget);
       container.read(routerProvider).go('/library/upload');
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('screen-upload')), findsOneWidget);
+      expect(find.byType(UploadScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('screen-upload')), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
       container.read(routerProvider).go('/library/playlists/p1');
       await tester.pumpAndSettle();

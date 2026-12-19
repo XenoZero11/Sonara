@@ -140,6 +140,11 @@ class FakeTrackRepository implements TrackRepository {
   bool failGetTracks = false;
   bool failGetLikedTracks = false;
   bool failDeleteTrack = false;
+  final List<UploadTrackInput> uploadCalls = [];
+  Completer<void>? uploadCompleter;
+  Object? uploadError;
+  bool failUpload = false;
+  Track? uploadResult;
   int getTracksCalls = 0;
   int getLikedTracksCalls = 0;
 
@@ -190,8 +195,21 @@ class FakeTrackRepository implements TrackRepository {
   Future<List<Track>> searchTracks(String query) async => [];
 
   @override
-  Future<Track> uploadTrack(UploadTrackInput input) async =>
-      throw UnimplementedError();
+  Future<Track> uploadTrack(UploadTrackInput input) async {
+    uploadCalls.add(input);
+    final gate = uploadCompleter;
+    if (gate != null) await gate.future;
+    if (failUpload) throw uploadError ?? Exception('upload failed');
+    return uploadResult ??
+        Track(
+          videoId: 'uploaded-${uploadCalls.length}',
+          title: input.title,
+          artist: input.artist ?? '',
+          album: input.album,
+          durationMs: input.durationMs,
+          audioPath: 'user-1/uploaded-${uploadCalls.length}.mp3',
+        );
+  }
 
   @override
   Future<void> deleteTrack(Track track) async {
