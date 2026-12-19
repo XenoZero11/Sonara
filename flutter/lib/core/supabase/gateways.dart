@@ -12,6 +12,32 @@ abstract class TrackRemoteDataSource {
   Future<void> deleteLikedSong(String userId, String trackId);
 }
 
+abstract class PlaylistRemoteDataSource {
+  Future<List<PlaylistRow>> listPlaylists(String userId);
+  Future<List<PlaylistTrackRow>> listPlaylistTracks(
+    String userId,
+    String playlistId,
+  );
+  Future<void> insertPlaylist({
+    required String id,
+    required String userId,
+    required String name,
+    String? description,
+  });
+  Future<void> deletePlaylistRow(String userId, String playlistId);
+  Future<void> insertPlaylistTrack(
+    String playlistId,
+    String trackId,
+    int position,
+  );
+  Future<void> deletePlaylistTrack(String playlistId, String trackId);
+  Future<void> updatePlaylistTrackPosition(
+    String playlistId,
+    String trackId,
+    int position,
+  );
+}
+
 abstract class StorageGateway {
   Future<void> upload({
     required String bucket,

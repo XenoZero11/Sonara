@@ -77,6 +77,108 @@ class SupabaseTrackRemoteDataSource implements TrackRemoteDataSource {
   }
 }
 
+class SupabasePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
+  SupabasePlaylistRemoteDataSource(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<List<PlaylistRow>> listPlaylists(String userId) async {
+    final data = await _client
+        .from('playlists')
+        .select('*, playlist_tracks(count)')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false);
+    return data.map(PlaylistRow.fromMap).toList();
+  }
+
+  @override
+  Future<List<PlaylistTrackRow>> listPlaylistTracks(
+    String userId,
+    String playlistId,
+  ) async {
+    final data = await _client
+        .from('playlist_tracks')
+        .select('position, track_id, tracks(*)')
+        .eq('playlist_id', playlistId)
+        .order('position', ascending: true);
+    return [
+      for (final row in data)
+        PlaylistTrackRow.fromMap({
+          'position': row['position'],
+          'track': _extractTrack(row['tracks']),
+        }),
+    ];
+  }
+
+  Map<String, dynamic> _extractTrack(Object? raw) {
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    if (raw is List && raw.isNotEmpty && raw.first is Map) {
+      return Map<String, dynamic>.from(raw.first as Map);
+    }
+    return const <String, dynamic>{};
+  }
+
+  @override
+  Future<void> insertPlaylist({
+    required String id,
+    required String userId,
+    required String name,
+    String? description,
+  }) async {
+    await _client.from('playlists').insert({
+      'id': id,
+      'user_id': userId,
+      'name': name,
+      'description': description,
+    });
+  }
+
+  @override
+  Future<void> deletePlaylistRow(String userId, String playlistId) async {
+    await _client
+        .from('playlists')
+        .delete()
+        .eq('user_id', userId)
+        .eq('id', playlistId);
+  }
+
+  @override
+  Future<void> insertPlaylistTrack(
+    String playlistId,
+    String trackId,
+    int position,
+  ) async {
+    await _client.from('playlist_tracks').insert({
+      'playlist_id': playlistId,
+      'track_id': trackId,
+      'position': position,
+    });
+  }
+
+  @override
+  Future<void> deletePlaylistTrack(String playlistId, String trackId) async {
+    await _client
+        .from('playlist_tracks')
+        .delete()
+        .eq('playlist_id', playlistId)
+        .eq('track_id', trackId);
+  }
+
+  @override
+  Future<void> updatePlaylistTrackPosition(
+    String playlistId,
+    String trackId,
+    int position,
+  ) async {
+    await _client
+        .from('playlist_tracks')
+        .update({'position': position})
+        .eq('playlist_id', playlistId)
+        .eq('track_id', trackId);
+  }
+}
+
 class SupabaseStorageGateway implements StorageGateway {
   SupabaseStorageGateway(this._client);
 
