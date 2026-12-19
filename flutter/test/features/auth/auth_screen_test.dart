@@ -278,6 +278,57 @@ void main() {
     expect(confirm.controller!.text, isEmpty);
   });
 
+  testWidgets('keyboard done does not submit when config is missing', (
+    tester,
+  ) async {
+    await pumpAuthScreen(
+      tester,
+      gateway: gateway,
+      config: const SupabaseConfig(url: '', anonKey: ''),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'demo@sonara.app',
+    );
+    final passwordField = find.byKey(const Key('password-field'));
+    await tester.enterText(passwordField, 'sonara12345');
+    await tester.showKeyboard(passwordField);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(gateway.signInCalls, isEmpty);
+    expect(gateway.signUpCalls, isEmpty);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Email is required.'), findsNothing);
+    expect(find.text('Authentication failed.'), findsNothing);
+
+    await tester.tap(find.widgetWithText(Tab, 'Create account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'new@sonara.app',
+    );
+    await tester.enterText(
+      find.byKey(const Key('password-field')),
+      'sonara12345',
+    );
+    final confirmField = find.byKey(const Key('confirm-password-field'));
+    await tester.enterText(confirmField, 'sonara12345');
+    await tester.showKeyboard(confirmField);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(gateway.signInCalls, isEmpty);
+    expect(gateway.signUpCalls, isEmpty);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Authentication failed.'), findsNothing);
+    expect(
+      containerOf(tester).read(sessionControllerProvider),
+      isNot(isA<AuthSignedIn>()),
+    );
+  });
+
   testWidgets('shows not configured message and disables submit', (
     tester,
   ) async {

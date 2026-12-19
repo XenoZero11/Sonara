@@ -42,6 +42,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (_loading) return;
+    if (!ref.read(supabaseConfigProvider).isConfigured) return;
 
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -192,7 +193,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       textInputAction: _mode == _AuthMode.signUp
                           ? TextInputAction.next
                           : TextInputAction.done,
-                      onSubmitted: _mode == _AuthMode.signIn
+                      onSubmitted: _mode == _AuthMode.signIn && configured
                           ? (_) => _submit()
                           : null,
                       decoration: const InputDecoration(labelText: 'Password'),
@@ -204,7 +205,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         controller: _confirmPasswordController,
                         obscureText: true,
                         textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _submit(),
+                        onSubmitted: configured ? (_) => _submit() : null,
                         decoration: const InputDecoration(
                           labelText: 'Confirm password',
                         ),

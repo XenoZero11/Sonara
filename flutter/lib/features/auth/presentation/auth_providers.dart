@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:sonara/core/errors/app_exception.dart';
@@ -37,15 +39,34 @@ class SessionController extends Notifier<AuthState> {
     if (_initialized) return Future<void>.value();
     final inFlight = _ensureFuture;
     if (inFlight != null) return inFlight;
-    final future = _initialize();
+
+    final generation = _generation;
+    final completer = Completer<void>();
+    final future = completer.future;
     _ensureFuture = future;
+
+    // Deferred start guarantees the in-flight future is assigned before
+    // `_initialize` can complete (including synchronous throws), so cleanup
+    // can never race with assignment and leave a stale future behind.
+    Future<void>.microtask(() async {
+      try {
+        await _initialize(generation);
+      } finally {
+        if (identical(_ensureFuture, future)) {
+          _ensureFuture = null;
+        }
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      }
+    });
+
     return future;
   }
 
-  Future<void> _initialize() async {
-    final generation = _generation;
-    final gateway = ref.read(authGatewayProvider);
+  Future<void> _initialize(int generation) async {
     try {
+      final gateway = ref.read(authGatewayProvider);
       final session = await gateway.currentSession();
       if (!ref.mounted) return;
       if (generation != _generation) {
@@ -59,8 +80,6 @@ class SessionController extends Notifier<AuthState> {
       if (generation == _generation) {
         state = const AuthSignedOut();
       }
-    } finally {
-      _ensureFuture = null;
     }
   }
 
@@ -92,8 +111,8 @@ class SessionController extends Notifier<AuthState> {
     if (password.length < 6) {
       throw const ValidationException('Password must be at least 6 characters');
     }
-    final gateway = ref.read(authGatewayProvider);
     try {
+      final gateway = ref.read(authGatewayProvider);
       final user = await call(gateway, trimmedEmail);
       if (!ref.mounted) return;
       _generation++;
@@ -107,8 +126,8 @@ class SessionController extends Notifier<AuthState> {
   }
 
   Future<void> signOut() async {
-    final gateway = ref.read(authGatewayProvider);
     try {
+      final gateway = ref.read(authGatewayProvider);
       await gateway.signOut();
     } catch (error) {
       throw AppException(

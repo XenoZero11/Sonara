@@ -58,6 +58,37 @@ class FakeAuthGateway implements AuthGateway {
   }
 }
 
+class SyncThrowingAuthGateway implements AuthGateway {
+  int currentSessionCalls = 0;
+  int signInCalls = 0;
+  int signUpCalls = 0;
+  int signOutCalls = 0;
+
+  @override
+  Future<AuthSession?> currentSession() {
+    currentSessionCalls++;
+    throw StateError('sync currentSession');
+  }
+
+  @override
+  Future<AuthUser> signIn(String email, String password) {
+    signInCalls++;
+    throw StateError('sync signIn');
+  }
+
+  @override
+  Future<AuthUser> signUp(String email, String password) {
+    signUpCalls++;
+    throw StateError('sync signUp');
+  }
+
+  @override
+  Future<void> signOut() {
+    signOutCalls++;
+    throw StateError('sync signOut');
+  }
+}
+
 void main() {
   late FakeAuthGateway fake;
   late ProviderContainer container;
@@ -132,6 +163,72 @@ void main() {
     },
   );
 
+  test(
+    'ensureInitialized handles throwing authGatewayProvider and allows retry',
+    () async {
+      var providerReads = 0;
+      final retryContainer = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWith((ref) {
+            providerReads++;
+            if (providerReads == 1) {
+              throw StateError('supabase not initialized');
+            }
+            return fake;
+          }),
+        ],
+      );
+      addTearDown(retryContainer.dispose);
+      fake.session = const AuthSession(userId: 'u1', email: 'demo@sonara.app');
+
+      final c = retryContainer.read(sessionControllerProvider.notifier);
+      await c.ensureInitialized();
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+      expect(providerReads, 1);
+      expect(fake.currentSessionCalls, 0);
+
+      retryContainer.invalidate(authGatewayProvider);
+      await c.ensureInitialized();
+      expect(providerReads, 2);
+      expect(fake.currentSessionCalls, 1);
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedIn>(),
+      );
+      expect(c.currentUserId, 'u1');
+    },
+  );
+
+  test(
+    'ensureInitialized survives synchronous gateway throws and retries',
+    () async {
+      final throwing = SyncThrowingAuthGateway();
+      final retryContainer = ProviderContainer(
+        overrides: [authGatewayProvider.overrideWithValue(throwing)],
+      );
+      addTearDown(retryContainer.dispose);
+
+      final c = retryContainer.read(sessionControllerProvider.notifier);
+      await c.ensureInitialized();
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+      expect(throwing.currentSessionCalls, 1);
+
+      await c.ensureInitialized();
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+      expect(throwing.currentSessionCalls, 2);
+      expect(c.currentUserId, isNull);
+    },
+  );
+
   test('signIn validates email and password before gateway', () async {
     final c = container.read(sessionControllerProvider.notifier);
     await expectLater(
@@ -203,6 +300,137 @@ void main() {
     expect(state.session.email, 'new@sonara.app');
     expect(c.currentUserId, 'u2');
   });
+
+  test(
+    'signIn and signUp wrap throwing authGatewayProvider as AppException',
+    () async {
+      final retryContainer = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWith((ref) {
+            throw StateError('supabase not initialized');
+          }),
+        ],
+      );
+      addTearDown(retryContainer.dispose);
+      final c = retryContainer.read(sessionControllerProvider.notifier);
+      await c.ensureInitialized();
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+
+      await expectLater(
+        c.signIn('a@b.c', '123456'),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Authentication failed.',
+          ),
+        ),
+      );
+      await expectLater(
+        c.signUp('a@b.c', '123456'),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Authentication failed.',
+          ),
+        ),
+      );
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+    },
+  );
+
+  test(
+    'synchronous gateway throws in signIn and signOut are wrapped',
+    () async {
+      final throwing = SyncThrowingAuthGateway();
+      final retryContainer = ProviderContainer(
+        overrides: [authGatewayProvider.overrideWithValue(throwing)],
+      );
+      addTearDown(retryContainer.dispose);
+      final c = retryContainer.read(sessionControllerProvider.notifier);
+      await c.ensureInitialized();
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+
+      await expectLater(
+        c.signIn('a@b.c', '123456'),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Authentication failed.',
+          ),
+        ),
+      );
+      await expectLater(
+        c.signOut(),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Could not log out.',
+          ),
+        ),
+      );
+      expect(throwing.signInCalls, 1);
+      expect(throwing.signOutCalls, 1);
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+    },
+  );
+
+  test(
+    'signOut clears state when authGatewayProvider construction throws',
+    () async {
+      var failProvider = false;
+      final retryContainer = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWith((ref) {
+            if (failProvider) {
+              throw StateError('supabase not initialized');
+            }
+            return fake;
+          }),
+        ],
+      );
+      addTearDown(retryContainer.dispose);
+      final c = retryContainer.read(sessionControllerProvider.notifier);
+      await c.signIn('demo@sonara.app', 'sonara12345');
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedIn>(),
+      );
+
+      failProvider = true;
+      retryContainer.invalidate(authGatewayProvider);
+      await expectLater(
+        c.signOut(),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Could not log out.',
+          ),
+        ),
+      );
+      expect(
+        retryContainer.read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+      expect(c.currentUserId, isNull);
+    },
+  );
 
   test(
     'signIn failure wraps friendly error and leaves previous state',
