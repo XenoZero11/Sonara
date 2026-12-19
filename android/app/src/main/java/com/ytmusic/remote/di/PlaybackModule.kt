@@ -3,10 +3,13 @@ package com.ytmusic.remote.di
 import android.content.Context
 import androidx.media3.exoplayer.ExoPlayer
 import com.ytmusic.remote.playback.AndroidAudioFocusHandle
+import com.ytmusic.remote.playback.AndroidMainThread
 import com.ytmusic.remote.playback.AudioFocusHandle
 import com.ytmusic.remote.playback.AndroidPlaybackServiceLauncher
 import com.ytmusic.remote.playback.ExoPlayerEngine
 import com.ytmusic.remote.playback.ExoPlayerWrapper
+import com.ytmusic.remote.playback.MainThread
+import com.ytmusic.remote.playback.MainThreadPlaybackEngine
 import com.ytmusic.remote.playback.Media3SessionBridge
 import com.ytmusic.remote.playback.MediaSessionBridge
 import com.ytmusic.remote.playback.PlaybackEngine
@@ -42,10 +45,15 @@ object PlaybackModule {
 
     @Provides
     @Singleton
+    fun provideMainThread(): MainThread = AndroidMainThread()
+
+    @Provides
+    @Singleton
     fun providePlaybackEngine(
         @ApplicationContext context: Context,
         player: ExoPlayer,
-    ): PlaybackEngine = ExoPlayerEngine(context, player)
+        mainThread: MainThread,
+    ): PlaybackEngine = MainThreadPlaybackEngine(ExoPlayerEngine(context, player), mainThread)
 
     @Provides
     @Singleton
