@@ -22,6 +22,7 @@ import 'package:sonara/features/library/presentation/library_screen.dart';
 import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/player_providers.dart';
 import 'package:sonara/features/search/presentation/search_screen.dart';
+import 'package:sonara/features/settings/presentation/settings_screen.dart';
 import 'package:sonara/features/upload/presentation/upload_providers.dart';
 import 'package:sonara/features/upload/presentation/upload_screen.dart';
 
@@ -203,6 +204,22 @@ void main() {
     expect(find.text('History Track'), findsOneWidget);
     expect(find.text('History Artist'), findsOneWidget);
     expect(find.byKey(const Key('history-row-0')), findsOneWidget);
+  });
+
+  testWidgets('settings tab shows SettingsScreen with account and version', (
+    tester,
+  ) async {
+    await pumpApp(tester, session: signedIn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('nav-settings')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-settings')), findsNothing);
+    expect(find.text('demo@sonara.app'), findsOneWidget);
+    expect(find.text('Version 1.0.0'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('signOut redirects back to AuthScreen', (tester) async {
