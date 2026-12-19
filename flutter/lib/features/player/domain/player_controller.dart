@@ -162,18 +162,20 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       error: null,
     );
 
+    List<Track>? playable;
     try {
       final urls = await _trackRepository.getSignedAudioUrls(nextQueue);
       if (!_isCurrent(generation)) return;
 
-      final playable = nextQueue
+      playable = nextQueue
           .where((entry) => urls[entry.videoId] != null)
           .toList();
       final target = playable.indexWhere((entry) => entry.videoId == track.videoId);
       if (target < 0) {
-        state = state.copyWith(
+        await _abortPlayback(
           error: 'Could not play this song.',
-          isPlaying: false,
+          queue: playable,
+          currentIndex: 0,
         );
         return;
       }
@@ -207,9 +209,10 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       await _recordHistorySafe(activeTrack);
     } catch (error) {
       if (!_isCurrent(generation)) return;
-      state = state.copyWith(
+      await _abortPlayback(
         error: friendlyErrorMessage(error, fallback: 'Could not play this song.'),
-        isPlaying: false,
+        queue: playable ?? const <Track>[],
+        currentIndex: 0,
       );
     }
   }
@@ -294,9 +297,13 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       await _recordHistorySafe(track);
     } catch (error) {
       if (!_isCurrent(generation)) return;
-      state = state.copyWith(
+      final remaining = state.queue
+          .where((entry) => entry.videoId != track.videoId)
+          .toList();
+      await _abortPlayback(
         error: friendlyErrorMessage(error, fallback: 'Could not play this song.'),
-        isPlaying: false,
+        queue: remaining,
+        currentIndex: 0,
       );
     }
   }
@@ -370,7 +377,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     }
   }
 
-  void setShuffle(bool enabled) {
+  Future<void> setShuffle(bool enabled) async {
     final snapshot = state;
     if (snapshot.shuffle == enabled) return;
 
@@ -402,13 +409,11 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
         shuffle: true,
       );
       final generation = ++_generation;
-      unawaited(
-        _rebuildEngineQueue(
-          shuffledQueue,
-          0,
-          resume: wasPlaying,
-          generation: generation,
-        ),
+      await _rebuildEngineQueue(
+        shuffledQueue,
+        0,
+        resume: wasPlaying,
+        generation: generation,
       );
     } else {
       final current = snapshot.track;
@@ -435,13 +440,11 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       );
       if (restored.isEmpty) return;
       final generation = ++_generation;
-      unawaited(
-        _rebuildEngineQueue(
-          restored,
-          restoredIndex,
-          resume: wasPlaying,
-          generation: generation,
-        ),
+      await _rebuildEngineQueue(
+        restored,
+        restoredIndex,
+        resume: wasPlaying,
+        generation: generation,
       );
     }
   }
@@ -605,6 +608,25 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     try {
       await engine.stop();
     } catch (_) {}
+  }
+
+  /// Invalidates any engine queue that no longer matches the snapshot and
+  /// stops stale audio after a failed load so [resume] cannot revive it.
+  Future<void> _abortPlayback({
+    required String error,
+    required List<Track> queue,
+    required int currentIndex,
+  }) async {
+    _engineHasQueue = false;
+    _resolvedUrls.clear();
+    _originalQueue.clear();
+    state = state.copyWith(
+      error: error,
+      isPlaying: false,
+      queue: queue,
+      currentIndex: currentIndex,
+    );
+    await _stopEngine(_engine);
   }
 
   void clearError() {

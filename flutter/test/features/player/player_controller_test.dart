@@ -38,6 +38,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   int stopCalls = 0;
   int disposeCalls = 0;
   Object? setQueueError;
+  Object? playIndexError;
 
   @override
   Stream<int?> get currentIndexStream => _currentIndex.stream;
@@ -72,6 +73,8 @@ class FakePlaybackEngine implements PlaybackEngine {
   @override
   Future<void> playIndex(int index) async {
     playIndexCalls.add(index);
+    final error = playIndexError;
+    if (error != null) throw error;
   }
 
   @override
@@ -340,6 +343,67 @@ void main() {
     expect(history.recorded, ['b']);
   });
 
+  test('failed playTrack stops stale engine playback, filters queue, and resume reports No audio source loaded', () async {
+    final a = track('a');
+    final b = track('b');
+    await controller.playTrack(a);
+    expect(controller.state.isPlaying, isTrue);
+    expect(engine.setQueueCalls, hasLength(1));
+    expect(engine.playCalls, 1);
+
+    trackRepo.urls.remove('b');
+    await controller.playTrack(b, queue: [a, b], index: 1);
+
+    expect(controller.state.error, 'Could not play this song.');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.stopCalls, 1);
+    expect(controller.state.queue.map((t) => t.videoId), ['a']);
+
+    await controller.resume();
+    expect(controller.state.error, 'No audio source loaded');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.playCalls, 1);
+    expect(history.recorded, ['a']);
+  });
+
+  test('playTrack repository failure stops previously playing engine and clears stale queue', () async {
+    await controller.playTrack(track('a'));
+    expect(controller.state.isPlaying, isTrue);
+
+    trackRepo.urlsError = Exception('network');
+    await controller.playTrack(track('b'));
+
+    expect(controller.state.error, 'Could not play this song.');
+    expect(controller.state.isPlaying, isFalse);
+    expect(controller.state.queue, isEmpty);
+    expect(engine.stopCalls, 1);
+
+    await controller.resume();
+    expect(controller.state.error, 'No audio source loaded');
+    expect(engine.playCalls, 1);
+  });
+
+  test('failed queue track load stops engine and resume reports No audio source loaded', () async {
+    final a = track('a');
+    final b = track('b');
+    await controller.playTrack(a, queue: [a, b], index: 0);
+    expect(controller.state.isPlaying, isTrue);
+
+    engine.playIndexError = Exception('decode failed');
+    await controller.playAt(1);
+
+    expect(controller.state.error, 'Could not play this song.');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.playIndexCalls, [1]);
+    expect(engine.stopCalls, 1);
+    expect(controller.state.queue.map((t) => t.videoId), ['a']);
+
+    await controller.resume();
+    expect(controller.state.error, 'No audio source loaded');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.playCalls, 1);
+  });
+
   test('playTrack catches repository failure without throwing', () async {
     trackRepo.urlsError = Exception('network');
 
@@ -359,7 +423,7 @@ void main() {
     await controller.playTrack(b, queue: [a, b, c], index: 1);
     expect(controller.state.isPlaying, isTrue);
 
-    controller.setShuffle(true);
+    await controller.setShuffle(true);
     expect(controller.state.shuffle, isTrue);
     expect(controller.state.queue.first.videoId, 'b');
     expect(controller.state.queue.map((t) => t.videoId).toSet(), {'a', 'b', 'c'});
@@ -367,7 +431,6 @@ void main() {
     expect(controller.state.currentIndex, 0);
     expect(controller.state.track!.videoId, 'b');
     expect(controller.state.isPlaying, isTrue);
-    await settle();
     expect(engine.setQueueCalls, hasLength(2));
     expect(engine.setQueueCalls.last.initialIndex, 0);
     expect(engine.setQueueCalls.last.items.first.url, 'https://b');
@@ -383,14 +446,13 @@ void main() {
     expect(engine.playIndexCalls.last, 1);
     expect(engine.setQueueCalls, hasLength(2));
 
-    controller.setShuffle(false);
+    await controller.setShuffle(false);
     final expectedIndex = [a, b, c].indexWhere((t) => t.videoId == active);
     expect(controller.state.shuffle, isFalse);
     expect(controller.state.queue.map((t) => t.videoId), ['a', 'b', 'c']);
     expect(controller.state.currentIndex, expectedIndex);
     expect(controller.state.track!.videoId, active);
     expect(controller.state.isPlaying, isTrue);
-    await settle();
     expect(engine.setQueueCalls, hasLength(3));
     expect(
       engine.setQueueCalls.last.items.map((i) => i.url),
@@ -401,7 +463,7 @@ void main() {
   });
 
   test('setShuffle filters unresolved tracks when restoring original queue', () async {
-    controller.setShuffle(true);
+    await controller.setShuffle(true);
     expect(controller.state.shuffle, isTrue);
     expect(engine.setQueueCalls, isEmpty);
 
@@ -410,12 +472,11 @@ void main() {
     expect(controller.state.queue.map((t) => t.videoId), ['a']);
     expect(engine.setQueueCalls.single.items.map((i) => i.url), ['https://a']);
 
-    controller.setShuffle(false);
+    await controller.setShuffle(false);
     expect(controller.state.shuffle, isFalse);
     expect(controller.state.track!.videoId, 'a');
     expect(controller.state.queue.map((t) => t.videoId), ['a']);
     expect(controller.state.currentIndex, 0);
-    await settle();
     expect(engine.setQueueCalls, hasLength(2));
     expect(engine.setQueueCalls.last.items.map((i) => i.url), ['https://a']);
     expect(engine.setQueueCalls.last.initialIndex, 0);
@@ -427,8 +488,7 @@ void main() {
     expect(controller.state.error, 'Could not play this song.');
     expect(engine.setQueueCalls, isEmpty);
 
-    controller.setShuffle(true);
-    await settle();
+    await controller.setShuffle(true);
 
     expect(controller.state.error, 'Could not play this song.');
     expect(controller.state.shuffle, isFalse);
@@ -630,8 +690,7 @@ void main() {
     final b = track('b');
     final c = track('c');
     await controller.playTrack(a, queue: [a, b, c], index: 0);
-    controller.setShuffle(true);
-    await settle();
+    await controller.setShuffle(true);
     expect(controller.state.track!.videoId, 'a');
 
     await controller.toggleLike();
@@ -647,8 +706,7 @@ void main() {
       isTrue,
     );
 
-    controller.setShuffle(false);
-    await settle();
+    await controller.setShuffle(false);
     expect(controller.state.queue.map((t) => t.videoId).toSet(), {'a', 'b', 'c'});
     expect(
       controller.state.queue.firstWhere((t) => t.videoId == 'a').isLiked,
@@ -720,8 +778,7 @@ void main() {
 
   test('stop clears queue/track/shuffle/repeat, stops engine, and preserves volume/muted', () async {
     await controller.playTrack(track('a'), queue: [track('a'), track('b')], index: 0);
-    controller.setShuffle(true);
-    await settle();
+    await controller.setShuffle(true);
     controller.setRepeat(RepeatMode.all);
     await settle();
     controller.setVolume(0.6);
