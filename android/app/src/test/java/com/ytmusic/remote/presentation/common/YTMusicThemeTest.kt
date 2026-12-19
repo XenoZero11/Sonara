@@ -1,8 +1,11 @@
 package com.ytmusic.remote.presentation.common
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.ytmusic.remote.domain.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +26,22 @@ class YTMusicThemeTest {
     @Test
     fun `dark theme is the default`() {
         assertEquals(true, YTMusicThemeDefaults.DEFAULT_DARK)
+    }
+
+    @Test
+    fun `dark no red theme has no youtube red accents and stays dark`() {
+        val scheme = SonaraDarkColors
+
+        assertNotEquals(YTMusicColors.RED, scheme.primary)
+        assertNotEquals(Color(0xFFFF5252), scheme.secondary)
+        assertNotEquals(Color(0xFF5C0000), scheme.primaryContainer)
+        // Cool blue accent: blue channel dominates red.
+        assertTrue(scheme.primary.blue > scheme.primary.red)
+        assertTrue(scheme.secondary.blue > scheme.secondary.red)
+        // Still a dark theme.
+        assertTrue(scheme.background.luminance() < 0.1f)
+        assertTrue(scheme.surface.luminance() < 0.1f)
+        assertTrue(scheme.onSurface.luminance() > 0.5f)
     }
 
     @Test

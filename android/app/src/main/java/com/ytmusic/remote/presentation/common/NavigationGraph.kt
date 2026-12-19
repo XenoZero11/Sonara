@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -101,15 +103,16 @@ object AppNavigation {
     }.getOrNull()
 }
 
-private data class BottomBarItem(
+internal data class BottomBarItem(
     val route: String,
     val label: String,
     val icon: ImageVector,
 )
 
-private val bottomBarItems = listOf(
+internal val bottomBarItems = listOf(
     BottomBarItem(AppNavigation.LIBRARY, "Library", Icons.Filled.LibraryMusic),
-    BottomBarItem(AppNavigation.NOW_PLAYING, "Now playing", Icons.Filled.PlayCircle),
+    // Single word so the label never wraps on 360dp-wide phones with 5 tabs.
+    BottomBarItem(AppNavigation.NOW_PLAYING, "Playing", Icons.Filled.PlayCircle),
     BottomBarItem(AppNavigation.SEARCH, "Search", Icons.Filled.Search),
     BottomBarItem(AppNavigation.HISTORY, "History", Icons.Filled.History),
     BottomBarItem(AppNavigation.SETTINGS, "Settings", Icons.Filled.Settings),
@@ -146,7 +149,15 @@ fun AppNavHost(
                                 }
                             },
                             icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label) },
+                            label = {
+                                Text(
+                                    text = item.label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            },
                         )
                     }
                 }

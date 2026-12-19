@@ -3,10 +3,12 @@ package com.ytmusic.remote.presentation.settings
 import com.ytmusic.remote.data.AppInfo
 import com.ytmusic.remote.data.model.Track
 import com.ytmusic.remote.domain.auth.AuthState
+import com.ytmusic.remote.domain.theme.AppTheme
 import com.ytmusic.remote.fake.FakeAudioFocusHandle
 import com.ytmusic.remote.fake.FakeHistoryRepository
 import com.ytmusic.remote.fake.FakePlaybackEngine
 import com.ytmusic.remote.fake.FakeSessionManager
+import com.ytmusic.remote.fake.FakeThemeRepository
 import com.ytmusic.remote.fake.FakeTrackRepository
 import com.ytmusic.remote.playback.AudioFocusManager
 import com.ytmusic.remote.playback.ExoPlayerWrapper
@@ -49,6 +51,7 @@ class SettingsViewModelTest {
     private val launcher = FakePlaybackServiceLauncher()
 
     private lateinit var session: FakeSessionManager
+    private lateinit var themes: FakeThemeRepository
 
     private val sampleTrack = Track(
         videoId = "dQw4w9WgXcQ",
@@ -70,10 +73,12 @@ class SettingsViewModelTest {
 
     private fun TestScope.buildVm(
         initialState: AuthState = AuthState.SignedIn("user-1", "user@example.com"),
+        initialTheme: AppTheme = AppTheme.DEFAULT,
     ): Pair<PlayerController, SettingsViewModel> {
         session = FakeSessionManager(initialState)
+        themes = FakeThemeRepository(initialTheme)
         val controller = newController()
-        val viewModel = SettingsViewModel(session, controller, appInfo)
+        val viewModel = SettingsViewModel(session, controller, appInfo, themes)
         runCurrent()
         return controller to viewModel
     }
@@ -94,6 +99,48 @@ class SettingsViewModelTest {
         assertEquals("1.2.3", state.appVersion)
         assertFalse(state.isLoggingOut)
         assertNull(state.error)
+    }
+
+    @Test
+    fun `initial state shows the stored theme and defaults to youtube music`() = runTest {
+        val (_, defaultVm) = buildVm()
+        assertEquals(AppTheme.YOUTUBE_MUSIC, defaultVm.uiState.value.theme)
+
+        val (_, darkVm) = buildVm(initialTheme = AppTheme.DARK_NO_RED)
+        assertEquals(AppTheme.DARK_NO_RED, darkVm.uiState.value.theme)
+    }
+
+    @Test
+    fun `selecting a theme persists it and updates the state`() = runTest {
+        val (_, vm) = buildVm()
+        assertEquals(AppTheme.YOUTUBE_MUSIC, vm.uiState.value.theme)
+
+        vm.onThemeSelected(AppTheme.DARK_NO_RED)
+        runCurrent()
+
+        assertEquals(listOf(AppTheme.DARK_NO_RED), themes.setCalls)
+        assertEquals(AppTheme.DARK_NO_RED, vm.uiState.value.theme)
+
+        vm.onThemeSelected(AppTheme.YOUTUBE_MUSIC)
+        runCurrent()
+
+        assertEquals(
+            listOf(AppTheme.DARK_NO_RED, AppTheme.YOUTUBE_MUSIC),
+            themes.setCalls,
+        )
+        assertEquals(AppTheme.YOUTUBE_MUSIC, vm.uiState.value.theme)
+    }
+
+    @Test
+    fun `theme repository changes are reflected in the ui state`() = runTest {
+        val (_, vm) = buildVm()
+
+        themes.emit(AppTheme.DARK_NO_RED)
+        runCurrent()
+
+        assertEquals(AppTheme.DARK_NO_RED, vm.uiState.value.theme)
+        assertEquals("user@example.com", vm.uiState.value.email)
+        assertEquals("1.2.3", vm.uiState.value.appVersion)
     }
 
     @Test

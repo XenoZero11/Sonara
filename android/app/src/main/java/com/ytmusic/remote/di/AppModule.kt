@@ -9,6 +9,8 @@ import dagger.Module
 import dagger.Provides
 import android.content.Context
 import com.ytmusic.remote.data.AppInfo
+import com.ytmusic.remote.data.prefs.SharedPreferencesThemeRepository
+import com.ytmusic.remote.domain.theme.ThemeRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -51,4 +53,8 @@ object AppModule {
     @Provides
     @Singleton
     fun provideRandom(): Random = Random.Default
+
+    @Provides
+    @Singleton
+    fun provideThemeRepository(impl: SharedPreferencesThemeRepository): ThemeRepository = impl
 }

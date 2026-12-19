@@ -4,11 +4,10 @@ import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.ytmusic.remote.domain.theme.AppTheme
 
 /** YouTube Music brand colors (red accent, near-black dark surface). */
 object YTMusicColors {
@@ -53,19 +52,24 @@ private val YTMusicDarkColors = darkColorScheme(
     outline = Color(0xFF8E8E8E),
 )
 
-private val YTMusicLightColors = lightColorScheme(
-    primary = YTMusicColors.RED,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDAD6),
-    onPrimaryContainer = Color(0xFF410002),
-    secondary = Color(0xFFD32F2F),
-    onSecondary = Color.White,
-    background = Color(0xFFFAFAFA),
-    onBackground = Color(0xFF121212),
-    surface = Color.White,
-    onSurface = Color(0xFF121212),
-    surfaceVariant = Color(0xFFF2F2F2),
-    onSurfaceVariant = Color(0xFF606060),
+/**
+ * Dark theme without any red accents — cool blue primary, neutral surfaces.
+ * Intentionally does not use dynamic color so it stays consistent everywhere.
+ */
+internal val SonaraDarkColors = darkColorScheme(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF0A1A2F),
+    primaryContainer = Color(0xFF1F3A5F),
+    onPrimaryContainer = Color(0xFFD6E4FF),
+    secondary = Color(0xFFB0C4DE),
+    onSecondary = Color(0xFF0A1A2F),
+    background = Color(0xFF101214),
+    onBackground = Color(0xFFE5E7EB),
+    surface = Color(0xFF14171A),
+    onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF262A2F),
+    onSurfaceVariant = Color(0xFFAFB4BB),
+    outline = Color(0xFF8A9099),
 )
 
 /**
@@ -75,28 +79,26 @@ private val YTMusicLightColors = lightColorScheme(
  */
 @Composable
 fun YTMusicTheme(
-    darkTheme: Boolean = YTMusicThemeDefaults.DEFAULT_DARK,
+    theme: AppTheme = AppTheme.DEFAULT,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val sdkInt = Build.VERSION.SDK_INT
     val useDynamic = YTMusicThemeDefaults.shouldUseDynamicColor(sdkInt, dynamicColor)
-    val colorScheme = when {
-        useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
-            dynamicDarkColorScheme(context).copy(
-                primary = YTMusicColors.RED,
-                onPrimary = Color.White,
-                background = YTMusicColors.DARK_BACKGROUND,
-                surface = YTMusicColors.DARK_SURFACE,
-            )
-        useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            dynamicLightColorScheme(context).copy(
-                primary = YTMusicColors.RED,
-                onPrimary = Color.White,
-            )
-        darkTheme -> YTMusicDarkColors
-        else -> YTMusicLightColors
+    val colorScheme = when (theme) {
+        AppTheme.YOUTUBE_MUSIC ->
+            if (useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                dynamicDarkColorScheme(context).copy(
+                    primary = YTMusicColors.RED,
+                    onPrimary = Color.White,
+                    background = YTMusicColors.DARK_BACKGROUND,
+                    surface = YTMusicColors.DARK_SURFACE,
+                )
+            } else {
+                YTMusicDarkColors
+            }
+        AppTheme.DARK_NO_RED -> SonaraDarkColors
     }
     MaterialTheme(colorScheme = colorScheme, content = content)
 }

@@ -17,9 +17,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ytmusic.remote.domain.theme.ThemeRepository
 import com.ytmusic.remote.presentation.common.AppRoot
 import com.ytmusic.remote.presentation.common.YTMusicTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * The app's only Activity. Hosts the auth-gated [AppRoot] inside
@@ -28,11 +31,16 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var themeRepository: ThemeRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            YTMusicTheme {
+            val theme by themeRepository.theme.collectAsStateWithLifecycle()
+            YTMusicTheme(theme = theme) {
                 RequestNotificationPermission()
                 AppRoot()
             }

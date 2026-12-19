@@ -1,6 +1,7 @@
 package com.ytmusic.remote.navigation
 
 import com.ytmusic.remote.presentation.common.AppNavigation
+import com.ytmusic.remote.presentation.common.bottomBarItems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,6 +48,20 @@ class NavigationTest {
         assertEquals(
             listOf("library", "nowplaying", "search", "history", "settings"),
             AppNavigation.topLevelRoutes,
+        )
+    }
+
+    @Test
+    fun `bottom bar labels are short single words so they never wrap`() {
+        val labels = bottomBarItems.map { it.label }
+
+        assertEquals(
+            listOf("Library", "Playing", "Search", "History", "Settings"),
+            labels,
+        )
+        assertTrue(
+            "a label with spaces or longer than 8 chars wraps on 360dp phones",
+            labels.all { label -> label.none { it.isWhitespace() } && label.length <= 8 },
         )
     }
 

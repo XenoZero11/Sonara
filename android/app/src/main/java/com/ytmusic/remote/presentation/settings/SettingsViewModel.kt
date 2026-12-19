@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.ytmusic.remote.data.AppInfo
 import com.ytmusic.remote.domain.auth.AuthState
 import com.ytmusic.remote.domain.auth.SessionManager
+import com.ytmusic.remote.domain.theme.AppTheme
+import com.ytmusic.remote.domain.theme.ThemeRepository
 import com.ytmusic.remote.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val email: String? = null,
     val appVersion: String = "",
+    val theme: AppTheme = AppTheme.DEFAULT,
     val isLoggingOut: Boolean = false,
     val error: String? = null,
 )
@@ -35,17 +38,24 @@ class SettingsViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val playerController: PlayerController,
     appInfo: AppInfo,
+    private val themeRepository: ThemeRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         SettingsUiState(
             email = (sessionManager.authState.value as? AuthState.SignedIn)?.email,
             appVersion = appInfo.versionName,
+            theme = themeRepository.theme.value,
         ),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            themeRepository.theme.collect { theme ->
+                _uiState.update { it.copy(theme = theme) }
+            }
+        }
         viewModelScope.launch {
             sessionManager.authState.collect { state ->
                 _uiState.update {
@@ -79,6 +89,10 @@ class SettingsViewModel @Inject constructor(
                 },
             )
         }
+    }
+
+    fun onThemeSelected(theme: AppTheme) {
+        themeRepository.setTheme(theme)
     }
 
     fun onErrorDismissed() {
