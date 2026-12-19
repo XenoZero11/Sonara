@@ -42,9 +42,8 @@ class PlaybackSnapshot {
 
   /// Returns a copy with the provided fields replaced.
   ///
-  /// `track` may be cleared by explicitly passing `null`; `error` is cleared
-  /// with [clearError] because omitting `error` preserves the current value,
-  /// matching Kotlin `copy(error = ...)`.
+  /// `track` and `error` may be cleared by explicitly passing `null`; omitting
+  /// them preserves the current value, matching Kotlin `copy(...)`.
   PlaybackSnapshot copyWith({
     Object? track = _unset,
     List<Track>? queue,
@@ -57,8 +56,7 @@ class PlaybackSnapshot {
     double? volume,
     RepeatMode? repeatMode,
     LikeStatus? likeStatus,
-    String? error,
-    bool clearError = false,
+    Object? error = _unset,
   }) {
     return PlaybackSnapshot(
       track: identical(track, _unset) ? this.track : track as Track?,
@@ -72,7 +70,7 @@ class PlaybackSnapshot {
       volume: volume ?? this.volume,
       repeatMode: repeatMode ?? this.repeatMode,
       likeStatus: likeStatus ?? this.likeStatus,
-      error: clearError ? null : (error ?? this.error),
+      error: identical(error, _unset) ? this.error : error as String?,
     );
   }
 }

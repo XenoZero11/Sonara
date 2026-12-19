@@ -83,8 +83,11 @@ void main() {
 
   test('PlaybackSnapshot.copyWith can clear error and track', () {
     const s = PlaybackSnapshot(error: 'boom');
-    final cleared = s.copyWith(clearError: true);
+    final cleared = s.copyWith(error: null);
     expect(cleared.error, isNull);
+
+    final preserved = s.copyWith(positionMs: 500);
+    expect(preserved.error, 'boom');
 
     final replaced = s.copyWith(error: 'again');
     expect(replaced.error, 'again');
