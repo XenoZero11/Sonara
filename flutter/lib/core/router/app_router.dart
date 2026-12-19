@@ -8,6 +8,7 @@ import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
+import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/now_playing_screen.dart';
 
 GoRouter createAppRouter({
@@ -43,9 +44,8 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'playlists/:id',
-                    builder: (_, _) => const PlaceholderScreen(
-                      title: 'Playlist',
-                      keyName: 'playlist-detail',
+                    builder: (_, state) => PlaylistDetailScreen(
+                      playlistId: state.pathParameters['id']!,
                     ),
                   ),
                 ],

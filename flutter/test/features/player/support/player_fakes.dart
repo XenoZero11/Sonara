@@ -209,12 +209,23 @@ class FakeTrackRepository implements TrackRepository {
 
 class FakePlaylistRepository implements PlaylistRepository {
   List<Playlist> playlists = [];
+  List<Track> playlistTracks = [];
+  Map<String, Track> catalog = {};
   final List<(String, String?)> createCalls = [];
   final List<String> deleteCalls = [];
+  final List<(String, String)> addTrackCalls = [];
+  final List<(String, String)> removeTrackCalls = [];
+  final List<(String, List<String>)> reorderCalls = [];
+  Completer<void>? reorderCompleter;
   int getPlaylistsCalls = 0;
+  int getPlaylistTracksCalls = 0;
   bool failGetPlaylists = false;
+  bool failGetPlaylistTracks = false;
   bool failCreate = false;
   bool failDelete = false;
+  bool failAddTrack = false;
+  bool failRemoveTrack = false;
+  bool failReorder = false;
   int _nextId = 1;
 
   @override
@@ -225,7 +236,13 @@ class FakePlaylistRepository implements PlaylistRepository {
   }
 
   @override
-  Future<List<Track>> getPlaylistTracks(String playlistId) async => [];
+  Future<List<Track>> getPlaylistTracks(String playlistId) async {
+    getPlaylistTracksCalls++;
+    if (failGetPlaylistTracks) {
+      throw Exception('getPlaylistTracks failed');
+    }
+    return List<Track>.of(playlistTracks);
+  }
 
   String _newId() {
     while (playlists.any((playlist) => playlist.playlistId == 'p$_nextId')) {
@@ -259,16 +276,38 @@ class FakePlaylistRepository implements PlaylistRepository {
   }
 
   @override
-  Future<void> addTrack(String playlistId, String trackId) async {}
+  Future<void> addTrack(String playlistId, String trackId) async {
+    addTrackCalls.add((playlistId, trackId));
+    if (failAddTrack) throw Exception('addTrack failed');
+    final track = catalog[trackId];
+    if (track != null &&
+        !playlistTracks.any((entry) => entry.videoId == trackId)) {
+      playlistTracks.add(track);
+    }
+  }
 
   @override
-  Future<void> removeTrack(String playlistId, String trackId) async {}
+  Future<void> removeTrack(String playlistId, String trackId) async {
+    removeTrackCalls.add((playlistId, trackId));
+    if (failRemoveTrack) throw Exception('removeTrack failed');
+    playlistTracks.removeWhere((entry) => entry.videoId == trackId);
+  }
 
   @override
   Future<void> reorderTracks(
     String playlistId,
     List<String> orderedTrackIds,
-  ) async {}
+  ) async {
+    reorderCalls.add((playlistId, List<String>.of(orderedTrackIds)));
+    final gate = reorderCompleter;
+    if (gate != null) await gate.future;
+    if (failReorder) throw Exception('reorderTracks failed');
+    final byId = {for (final track in playlistTracks) track.videoId: track};
+    playlistTracks = [
+      for (final id in orderedTrackIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+  }
 }
 
 class FakeHistoryRepository implements HistoryRepository {

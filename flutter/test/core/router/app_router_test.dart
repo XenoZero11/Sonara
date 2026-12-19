@@ -13,8 +13,10 @@ import 'package:sonara/features/auth/domain/auth_models.dart';
 import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/auth/presentation/auth_screen.dart';
 import 'package:sonara/features/history/presentation/history_providers.dart';
+import 'package:sonara/features/library/domain/playlist.dart';
 import 'package:sonara/features/library/presentation/library_providers.dart';
 import 'package:sonara/features/library/presentation/library_screen.dart';
+import 'package:sonara/features/library/presentation/playlist_detail_screen.dart';
 import 'package:sonara/features/player/presentation/player_providers.dart';
 
 import '../../features/player/support/player_fakes.dart';
@@ -69,6 +71,8 @@ Future<ProviderContainer> pumpApp(
   final fakeGateway = gateway ?? FakeAuthGateway(session: session);
   final engine = FakePlaybackEngine();
   addTearDown(engine.dispose);
+  final playlistRepo = FakePlaylistRepository()
+    ..playlists = [const Playlist(playlistId: 'p1', title: 'Mix')];
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -77,7 +81,7 @@ Future<ProviderContainer> pumpApp(
         authGatewayProvider.overrideWithValue(fakeGateway),
         playbackEngineProvider.overrideWithValue(engine),
         trackRepositoryProvider.overrideWithValue(FakeTrackRepository()),
-        playlistRepositoryProvider.overrideWithValue(FakePlaylistRepository()),
+        playlistRepositoryProvider.overrideWithValue(playlistRepo),
         historyRepositoryProvider.overrideWithValue(FakeHistoryRepository()),
       ],
       child: const SonaraApp(),
@@ -146,10 +150,12 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       container.read(routerProvider).go('/library/playlists/p1');
       await tester.pumpAndSettle();
+      expect(find.byType(PlaylistDetailScreen), findsOneWidget);
       expect(
         find.byKey(const ValueKey('screen-playlist-detail')),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(find.text('Mix'), findsWidgets);
       expect(find.byType(NavigationBar), findsOneWidget);
     },
   );

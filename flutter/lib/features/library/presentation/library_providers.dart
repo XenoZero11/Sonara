@@ -11,6 +11,7 @@ import '../domain/playlist.dart';
 import '../domain/playlist_repository.dart';
 import '../domain/track.dart';
 import '../domain/track_repository.dart';
+import 'playlist_detail_controller.dart';
 
 final trackRepositoryProvider = Provider<TrackRepository>((ref) {
   final client = ref.watch(supabaseClientProvider);
@@ -186,3 +187,17 @@ final libraryControllerProvider =
       LibraryController.new,
       retry: (_, _) => null,
     );
+
+final playlistDetailControllerProvider =
+    Provider.autoDispose.family<PlaylistDetailController, String>((
+      ref,
+      playlistId,
+    ) {
+      final controller = PlaylistDetailController(
+        playlistRepository: ref.watch(playlistRepositoryProvider),
+        trackRepository: ref.watch(trackRepositoryProvider),
+        playlistId: playlistId,
+      );
+      ref.onDispose(controller.dispose);
+      return controller;
+    });
