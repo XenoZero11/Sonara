@@ -59,3 +59,8 @@ flutter build apk --debug --dart-define-from-file=config/supabase.json
 ```
 
 APK ada di `flutter\build\app\outputs\flutter-apk\app-debug.apk`.
+
+## Catatan
+
+- Aplikasi utama ada di `flutter/` dan ditulis dengan Flutter/Dart.
+- `server/`, `extension/`, dan `web-app/` hanya arsip komponen remote desktop lama dan bukan bagian dari aplikasi Flutter.
