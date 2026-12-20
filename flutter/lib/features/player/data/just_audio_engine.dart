@@ -9,11 +9,7 @@ import '../domain/playback_models.dart';
 
 class JustAudioEngine implements PlaybackEngine {
   JustAudioEngine({AudioPlayer? player}) : _player = player ?? AudioPlayer() {
-    unawaited(
-      AudioSession.instance.then(
-        (session) => session.configure(const AudioSessionConfiguration.music()),
-      ),
-    );
+    unawaited(configureAudioSession(AudioSession.instance));
   }
 
   final AudioPlayer _player;
@@ -63,6 +59,9 @@ class JustAudioEngine implements PlaybackEngine {
 
   @override
   Future<void> play() async {
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
     unawaited(_player.play());
   }
 
@@ -90,4 +89,15 @@ class JustAudioEngine implements PlaybackEngine {
 
   @override
   Future<void> dispose() => _player.dispose();
+}
+
+/// Configures the platform audio session for music playback, swallowing
+/// failures so playback is not blocked when audio focus configuration fails.
+Future<void> configureAudioSession(Future<AudioSession> sessionFuture) async {
+  try {
+    final session = await sessionFuture;
+    await session.configure(const AudioSessionConfiguration.music());
+  } catch (_) {
+    // Best-effort: playback can proceed without audio-session configuration.
+  }
 }

@@ -17,6 +17,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
   int _generation = 0;
   Map<String, String> _resolvedUrls = {};
   bool _engineHasQueue = false;
+  bool _atQueueEnd = false;
   List<Track> _originalQueue = [];
   List<StreamSubscription<dynamic>> _subscriptions = [];
   final Random _random = Random();
@@ -33,6 +34,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     _generation = 0;
     _resolvedUrls = {};
     _engineHasQueue = false;
+    _atQueueEnd = false;
     _originalQueue = [];
     _subscriptions = [
       engine.currentIndexStream.listen(_onCurrentIndex),
@@ -59,6 +61,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       return;
     }
     final track = snapshot.queue[index];
+    _atQueueEnd = false;
     state = snapshot.copyWith(
       track: track,
       currentIndex: index,
@@ -104,6 +107,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
         index >= 0 &&
         index < snapshot.queue.length &&
         index == snapshot.queue.length - 1) {
+      _atQueueEnd = true;
       state = snapshot.copyWith(
         isPlaying: false,
         positionMs: snapshot.queue[index].durationMs,
@@ -127,6 +131,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
 
     final shuffleActive = state.shuffle;
     final generation = ++_generation;
+    _atQueueEnd = false;
 
     final List<Track> nextQueue;
     final int nextIndex;
@@ -265,6 +270,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     }
     final track = queue[index];
     final generation = ++_generation;
+    _atQueueEnd = false;
     state = snapshot.copyWith(
       track: track,
       currentIndex: index,
@@ -342,6 +348,12 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       return;
     }
     try {
+      if (_atQueueEnd) {
+        await _engine.seek(Duration.zero);
+        if (!ref.mounted) return;
+        _atQueueEnd = false;
+        state = state.copyWith(positionMs: 0);
+      }
       await _engine.play();
     } catch (error) {
       if (!ref.mounted) return;
@@ -361,6 +373,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     final clamped = duration > 0
         ? positionMs.clamp(0, duration).toInt()
         : (positionMs < 0 ? 0 : positionMs);
+    _atQueueEnd = false;
     state = snapshot.copyWith(positionMs: clamped);
     unawaited(_applySeek(clamped));
   }
@@ -403,6 +416,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       rest.shuffle(_random);
       final shuffledQueue = [current, ...rest];
       final wasPlaying = snapshot.isPlaying;
+      _atQueueEnd = false;
       state = snapshot.copyWith(
         queue: shuffledQueue,
         currentIndex: 0,
@@ -433,6 +447,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
         if (found >= 0) restoredIndex = found;
       }
       final wasPlaying = snapshot.isPlaying;
+      _atQueueEnd = false;
       state = snapshot.copyWith(
         queue: restored,
         currentIndex: restoredIndex,
@@ -475,9 +490,10 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       }
     } catch (error) {
       if (!_isCurrent(generation)) return;
-      state = state.copyWith(
+      await _abortPlayback(
         error: friendlyErrorMessage(error, fallback: 'Could not play this song.'),
-        isPlaying: false,
+        queue: state.queue,
+        currentIndex: state.currentIndex,
       );
     }
   }
@@ -586,6 +602,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
   void stop() {
     _generation++;
     _engineHasQueue = false;
+    _atQueueEnd = false;
     _resolvedUrls.clear();
     _originalQueue.clear();
     state = state.copyWith(
@@ -618,6 +635,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     required int currentIndex,
   }) async {
     _engineHasQueue = false;
+    _atQueueEnd = false;
     _resolvedUrls.clear();
     _originalQueue.clear();
     state = state.copyWith(

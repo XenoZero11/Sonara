@@ -499,6 +499,89 @@ void main() {
     expect(controller.state.positionMs, 0);
   });
 
+  test(
+    'resume after queue end with repeat NONE seeks to zero before play',
+    () async {
+      final a = track('a', durationMs: 100000);
+      final b = track('b', durationMs: 80000);
+      await controller.playTrack(a, queue: [a, b], index: 0);
+      await controller.playAt(1);
+      expect(controller.state.track!.videoId, 'b');
+      expect(controller.state.isPlaying, isTrue);
+
+      engine.emitCompleted(true);
+      expect(controller.state.isPlaying, isFalse);
+      expect(controller.state.positionMs, 80000);
+
+      engine.eventLog.clear();
+      await controller.resume();
+
+      expect(engine.seekCalls.last, Duration.zero);
+      expect(engine.eventLog, ['seek:0', 'play']);
+      expect(controller.state.positionMs, 0);
+      expect(controller.state.isPlaying, isTrue);
+      expect(controller.state.error, isNull);
+    },
+  );
+
+  test('resume without completion plays without an extra seek', () async {
+    await controller.playTrack(track('a'));
+    await controller.pause();
+    engine.eventLog.clear();
+
+    await controller.resume();
+
+    expect(engine.seekCalls, isEmpty);
+    expect(engine.eventLog, ['play']);
+    expect(controller.state.isPlaying, isTrue);
+  });
+
+  test(
+    'queue end flag clears after manual seek or queue index change',
+    () async {
+      final a = track('a', durationMs: 100000);
+      final b = track('b', durationMs: 80000);
+      await controller.playTrack(a, queue: [a, b], index: 0);
+      await controller.playAt(1);
+      engine.emitCompleted(true);
+      expect(controller.state.positionMs, 80000);
+
+      controller.seekTo(0);
+      await settle();
+      engine.eventLog.clear();
+      await controller.resume();
+      expect(engine.eventLog, ['play']);
+
+      await controller.playAt(1);
+      engine.emitCompleted(true);
+      await controller.playAt(0);
+      await controller.pause();
+      engine.eventLog.clear();
+      await controller.resume();
+      expect(engine.eventLog, ['play']);
+      expect(engine.seekCalls.where((d) => d == Duration.zero), hasLength(1));
+    },
+  );
+
+  test('shuffle rebuild failure aborts stale engine playback', () async {
+    final a = track('a');
+    final b = track('b');
+    await controller.playTrack(a, queue: [a, b], index: 0);
+    expect(controller.state.isPlaying, isTrue);
+
+    engine.setQueueError = Exception('setQueue failed');
+    await controller.setShuffle(true);
+
+    expect(controller.state.error, 'Could not play this song.');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.stopCalls, 1);
+
+    await controller.resume();
+    expect(controller.state.error, 'No audio source loaded');
+    expect(controller.state.isPlaying, isFalse);
+    expect(engine.playCalls, 1);
+  });
+
   test('seek clamps to 0..duration; volume clamps 0..1; mute sends 0 and unmute restores', () async {
     await controller.playTrack(track('a', durationMs: 100000));
     engine.emitDuration(const Duration(milliseconds: 100000));

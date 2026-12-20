@@ -29,6 +29,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   final List<Duration> seekCalls = [];
   final List<double> volumeCalls = [];
   final List<RepeatMode> loopModeCalls = [];
+  final List<String> eventLog = [];
   int playCalls = 0;
   int pauseCalls = 0;
   int stopCalls = 0;
@@ -68,6 +69,7 @@ class FakePlaybackEngine implements PlaybackEngine {
         initialIndex: initialIndex,
       ),
     );
+    eventLog.add('setQueue');
     final error = setQueueError;
     if (error != null) throw error;
   }
@@ -75,6 +77,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   @override
   Future<void> playIndex(int index) async {
     playIndexCalls.add(index);
+    eventLog.add('playIndex:$index');
     final error = playIndexError;
     if (error != null) throw error;
   }
@@ -82,16 +85,19 @@ class FakePlaybackEngine implements PlaybackEngine {
   @override
   Future<void> play() async {
     playCalls++;
+    eventLog.add('play');
   }
 
   @override
   Future<void> pause() async {
     pauseCalls++;
+    eventLog.add('pause');
   }
 
   @override
   Future<void> seek(Duration position) async {
     seekCalls.add(position);
+    eventLog.add('seek:${position.inMilliseconds}');
   }
 
   @override
@@ -107,6 +113,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   @override
   Future<void> stop() async {
     stopCalls++;
+    eventLog.add('stop');
   }
 
   @override
