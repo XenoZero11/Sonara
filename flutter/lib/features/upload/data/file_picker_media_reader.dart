@@ -8,6 +8,24 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../domain/media_file_reader.dart';
 
+void validateAudioSize(int bytes) {
+  if (bytes == 0) {
+    throw const ValidationException('Audio file is empty');
+  }
+  if (bytes > kMaxAudioBytes) {
+    throw const ValidationException('Audio file exceeds the 50 MB limit');
+  }
+}
+
+void validateCoverSize(int bytes) {
+  if (bytes == 0) {
+    throw const ValidationException('Cover image is empty');
+  }
+  if (bytes > kMaxCoverBytes) {
+    throw const ValidationException('Cover image exceeds the 5 MB limit');
+  }
+}
+
 class FilePickerMediaReader implements MediaFileReader {
   const FilePickerMediaReader();
 
@@ -25,6 +43,9 @@ class FilePickerMediaReader implements MediaFileReader {
     if (files.isEmpty) return null;
     final file = files.single;
 
+    final knownSize = await _knownFileSize(file);
+    if (knownSize != null) validateAudioSize(knownSize);
+
     final Uint8List bytes;
     try {
       bytes = await file.readAsBytes();
@@ -32,12 +53,7 @@ class FilePickerMediaReader implements MediaFileReader {
       throw const AppException('Could not read that audio file.');
     }
 
-    if (bytes.isEmpty) {
-      throw const ValidationException('Audio file is empty');
-    }
-    if (bytes.length > kMaxAudioBytes) {
-      throw const ValidationException('Audio file exceeds the 50 MB limit');
-    }
+    validateAudioSize(bytes.length);
 
     final durationMs = await _readDurationMs(file, bytes);
 
@@ -62,6 +78,9 @@ class FilePickerMediaReader implements MediaFileReader {
     if (files.isEmpty) return null;
     final file = files.single;
 
+    final knownSize = await _knownFileSize(file);
+    if (knownSize != null) validateCoverSize(knownSize);
+
     final Uint8List bytes;
     try {
       bytes = await file.readAsBytes();
@@ -69,15 +88,20 @@ class FilePickerMediaReader implements MediaFileReader {
       throw const AppException('Could not read that cover image.');
     }
 
-    if (bytes.isEmpty) {
-      throw const ValidationException('Cover image is empty');
-    }
-    if (bytes.length > kMaxCoverBytes) {
-      throw const ValidationException('Cover image exceeds the 5 MB limit');
-    }
+    validateCoverSize(bytes.length);
 
     final extension = normalizeCoverExtension(file.extension ?? file.name);
     return PickedImage(bytes: bytes, extension: extension);
+  }
+
+  Future<int?> _knownFileSize(PlatformFile file) async {
+    final cached = file.lengthSync();
+    if (cached != null) return cached;
+    try {
+      return await file.length();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<int> _readDurationMs(PlatformFile file, Uint8List bytes) async {
