@@ -40,17 +40,30 @@ class SupabaseAuthGateway implements AuthGateway {
       email: email,
       password: password,
     );
-    final user = response.user;
-    if (user == null) {
-      throw const AppException(
-        'Sign up did not return a user. Please confirm your email and sign in.',
-      );
-    }
-    return AuthUser(userId: user.id, email: user.email ?? email);
+    return resolveSignUpAuthUser(
+      userId: response.user?.id,
+      email: response.user?.email,
+      hasSession: response.session != null,
+      fallbackEmail: email,
+    );
   }
 
   @override
   Future<void> signOut() async {
     await _client.auth.signOut();
   }
+}
+
+/// Maps a sign-up response to an [AuthUser], or throws when Supabase did not
+/// establish a session (for example, when email confirmation is required).
+AuthUser resolveSignUpAuthUser({
+  required String? userId,
+  required String? email,
+  required bool hasSession,
+  required String fallbackEmail,
+}) {
+  if (userId == null || !hasSession) {
+    throw const AppException('Please confirm your email, then sign in.');
+  }
+  return AuthUser(userId: userId, email: email ?? fallbackEmail);
 }

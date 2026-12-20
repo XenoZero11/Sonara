@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonara/core/config/supabase_config.dart';
+import 'package:sonara/core/errors/app_exception.dart';
 import 'package:sonara/core/providers.dart';
 import 'package:sonara/features/auth/domain/auth_gateway.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
@@ -271,6 +272,43 @@ void main() {
     expect(state, isA<AuthSignedIn>());
     expect((state as AuthSignedIn).session.userId, 'u2');
   });
+
+  testWidgets(
+    'sign up without session shows confirmation error and stays signed out',
+    (tester) async {
+      gateway.signUpError = const AppException(
+        'Please confirm your email, then sign in.',
+      );
+      await pumpAuthScreen(tester, gateway: gateway);
+      await tester.tap(find.widgetWithText(Tab, 'Create account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('email-field')),
+        'new@sonara.app',
+      );
+      await tester.enterText(
+        find.byKey(const Key('password-field')),
+        'sonara12345',
+      );
+      await tester.enterText(
+        find.byKey(const Key('confirm-password-field')),
+        'sonara12345',
+      );
+      await tester.tap(find.byKey(const Key('auth-submit')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.signUpCalls.single, ('new@sonara.app', 'sonara12345'));
+      expect(
+        find.text('Please confirm your email, then sign in.'),
+        findsOneWidget,
+      );
+      expect(
+        containerOf(tester).read(sessionControllerProvider),
+        isA<AuthSignedOut>(),
+      );
+      expect(find.byKey(const Key('auth-submit')), findsOneWidget);
+    },
+  );
 
   testWidgets('switching tab clears confirm password and error', (
     tester,

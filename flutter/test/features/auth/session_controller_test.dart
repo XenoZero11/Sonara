@@ -472,6 +472,30 @@ void main() {
     expect(container.read(sessionControllerProvider), isA<AuthSignedOut>());
   });
 
+  test(
+    'signUp without session surfaces confirmation message and stays SignedOut',
+    () async {
+      final c = container.read(sessionControllerProvider.notifier);
+      await c.ensureInitialized();
+      expect(container.read(sessionControllerProvider), isA<AuthSignedOut>());
+      fake.signUpError = const AppException(
+        'Please confirm your email, then sign in.',
+      );
+      await expectLater(
+        c.signUp('new@sonara.app', 'sonara12345'),
+        throwsA(
+          isA<AppException>().having(
+            (e) => e.message,
+            'message',
+            'Please confirm your email, then sign in.',
+          ),
+        ),
+      );
+      expect(container.read(sessionControllerProvider), isA<AuthSignedOut>());
+      expect(c.currentUserId, isNull);
+    },
+  );
+
   test('signOut clears state and calls gateway once', () async {
     fake.session = const AuthSession(userId: 'u1', email: 'demo@sonara.app');
     final c = container.read(sessionControllerProvider.notifier);

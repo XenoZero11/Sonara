@@ -11,7 +11,7 @@ import 'package:sonara/core/providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  final config = SupabaseConfig.fromEnvironment();
+  final config = resolveSupabaseConfig(SupabaseConfig.fromEnvironment());
   if (config.isConfigured) {
     await Supabase.initialize(url: config.url, publishableKey: config.anonKey);
   }
@@ -30,3 +30,6 @@ Future<void> main() async {
     ),
   );
 }
+
+/// Normalizes the build-time Supabase config before initialization and use.
+SupabaseConfig resolveSupabaseConfig(SupabaseConfig config) => config.trimmed();
