@@ -22,32 +22,34 @@ Panduan menyiapkan project Supabase gratis untuk backend Sonara (auth, database,
 2. Pastikan provider Email aktif.
 3. Matikan **Confirm email** (toggle off), lalu **Save**. Dengan ini akun demo bisa langsung login setelah daftar.
 
-## 4. Salin URL dan anon/publishable key ke `android/local.properties`
+## 4. Salin URL dan anon/publishable key ke `flutter/config/supabase.json`
 
 1. Buka **Project Settings → API** (di dashboard baru: **Project Settings → API Keys**).
 2. Salin **Project URL** dan **anon/publishable key**. Jangan pernah memakai `service_role` key di aplikasi.
-3. Buat/ubah file `android/local.properties` (sejajar dengan `settings.gradle` di folder `android/`) dan tambahkan:
+3. Salin `flutter/config/supabase.example.json` menjadi `flutter/config/supabase.json`, lalu isi:
 
-```properties
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_ANON_KEY=<anon-publishable-key>
+```json
+{
+  "SUPABASE_URL": "https://<project-ref>.supabase.co",
+  "SUPABASE_ANON_KEY": "<anon-publishable-key>"
+}
 ```
 
-> **Peringatan:** `android/local.properties` sudah ada di `.gitignore` dan **tidak boleh di-commit**. File ini menyimpan konfigurasi lokal tiap developer. Cukup commit template/contoh bila diperlukan, bukan file aslinya.
+> **Peringatan:** `flutter/config/supabase.json` sudah ada di `.gitignore` dan **tidak boleh di-commit**. File ini menyimpan konfigurasi lokal tiap developer. Hanya `flutter/config/supabase.example.json` yang di-commit.
 
 ## 5. Build dan install aplikasi
 
-Dari folder `android/` (PowerShell):
+Dari folder `flutter/` (PowerShell):
 
 ```powershell
-$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug --no-daemon --console=plain
+flutter pub get
+flutter build apk --debug --dart-define-from-file=config/supabase.json
 ```
 
-APK debug ada di `android\app\build\outputs\apk\debug\app-debug.apk`. Install ke emulator/HP:
+APK debug ada di `flutter\build\app\outputs\flutter-apk\app-debug.apk`. Install ke emulator/HP:
 
 ```powershell
-adb install -r android\app\build\outputs\apk\debug\app-debug.apk
+adb install -r flutter\build\app\outputs\flutter-apk\app-debug.apk
 ```
 
 ## 6. Verifikasi manual

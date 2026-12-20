@@ -1,17 +1,14 @@
-# sonara
+# Sonara — Flutter app
 
-A new Flutter project.
+Aplikasi Sonara ditulis dengan Flutter/Dart di folder ini.
 
-## Getting Started
+Lihat [`../README.md`](../README.md) untuk ringkasan fitur, struktur repo, dan panduan setup Supabase.
 
-This project is a starting point for a Flutter application.
+```powershell
+flutter pub get
+flutter test
+flutter analyze
+flutter build apk --debug --dart-define-from-file=config/supabase.json
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Konfigurasi lokal `config/supabase.json` tidak di-commit; salin dari `config/supabase.example.json`.
