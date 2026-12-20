@@ -7,7 +7,7 @@ Aplikasi ditulis dengan **Flutter/Dart** di folder `flutter/` dan memakai backen
 ## Fitur
 
 - **Autentikasi**: daftar, masuk, dan keluar dengan email + password via Supabase Auth.
-- **Library**: daftar lagu beserta cover, lagu yang disukai (Liked), playlist (buat, hapus, tambah lagu, ubah urutan, hapus lagu).
+- **Library**: daftar lagu beserta cover, lagu yang disukai (Liked), playlist (buat, edit judul/deskripsi, hapus, tambah lagu, ubah urutan, hapus lagu).
 - **Pencarian**: cari lagu dengan debounce 300 ms; putar langsung atau tambahkan ke playlist.
 - **Upload**: unggah MP3 (maks. 50 MB) dengan cover opsional (JPEG/PNG/WebP, maks. 5 MB).
 - **Now Playing**: play/pause, next/previous, seek, volume/mute, shuffle, repeat, like/dislike, antrean (queue), dan pemutaran latar belakang dengan notifikasi media.
