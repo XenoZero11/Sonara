@@ -24,6 +24,12 @@ abstract class PlaylistRemoteDataSource {
     required String name,
     String? description,
   });
+  Future<void> updatePlaylistRow({
+    required String userId,
+    required String playlistId,
+    required String name,
+    String? description,
+  });
   Future<void> deletePlaylistRow(String userId, String playlistId);
   Future<void> insertPlaylistTrack(
     String playlistId,

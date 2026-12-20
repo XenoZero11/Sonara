@@ -135,6 +135,24 @@ class SupabasePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
   }
 
   @override
+  Future<void> updatePlaylistRow({
+    required String userId,
+    required String playlistId,
+    required String name,
+    String? description,
+  }) async {
+    await _client
+        .from('playlists')
+        .update({
+          'name': name,
+          'description': description,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('user_id', userId)
+        .eq('id', playlistId);
+  }
+
+  @override
   Future<void> deletePlaylistRow(String userId, String playlistId) async {
     await _client
         .from('playlists')

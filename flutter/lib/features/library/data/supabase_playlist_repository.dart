@@ -92,6 +92,30 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   }
 
   @override
+  Future<void> updatePlaylist(
+    String playlistId,
+    String name,
+    String? description,
+  ) async {
+    final userId = _requireUserId();
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw const ValidationException('Playlist name is required');
+    }
+    final trimmedDescription = description?.trim();
+    final normalizedDescription =
+        (trimmedDescription == null || trimmedDescription.isEmpty)
+        ? null
+        : trimmedDescription;
+    await remote.updatePlaylistRow(
+      userId: userId,
+      playlistId: playlistId,
+      name: trimmedName,
+      description: normalizedDescription,
+    );
+  }
+
+  @override
   Future<void> deletePlaylist(String playlistId) async {
     final userId = _requireUserId();
     await remote.deletePlaylistRow(userId, playlistId);

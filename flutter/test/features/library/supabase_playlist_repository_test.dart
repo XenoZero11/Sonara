@@ -19,6 +19,10 @@ class FakePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
       ({String id, String userId, String name, String? description})>
       insertedPlaylists = [];
   final List<(String, String)> deletedPlaylists = [];
+  final List<
+    ({String userId, String playlistId, String name, String? description})
+  >
+  updatedPlaylists = [];
   final List<({String playlistId, String trackId, int position})>
       insertedTrackCalls = [];
   final List<(String, String)> deletedTrackCalls = [];
@@ -61,6 +65,22 @@ class FakePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
   Future<void> deletePlaylistRow(String userId, String playlistId) async {
     calls.add('deletePlaylistRow');
     deletedPlaylists.add((userId, playlistId));
+  }
+
+  @override
+  Future<void> updatePlaylistRow({
+    required String userId,
+    required String playlistId,
+    required String name,
+    String? description,
+  }) async {
+    calls.add('updatePlaylistRow');
+    updatedPlaylists.add((
+      userId: userId,
+      playlistId: playlistId,
+      name: name,
+      description: description,
+    ));
   }
 
   @override
@@ -211,6 +231,7 @@ void main() {
           () => repo.getPlaylists(),
           () => repo.getPlaylistTracks('p1'),
           () => repo.createPlaylist('Mix', null),
+          () => repo.updatePlaylist('p1', 'Mix', null),
           () => repo.deletePlaylist('p1'),
           () => repo.addTrack('p1', 'a'),
           () => repo.removeTrack('p1', 'a'),
@@ -466,6 +487,42 @@ void main() {
     test('deletePlaylist filters by userId and id', () async {
       await repo.deletePlaylist('p1');
       expect(remote.deletedPlaylists, [('u1', 'p1')]);
+    });
+
+    test('updatePlaylist trims name and normalizes blank description to null', () async {
+      await repo.updatePlaylist('p1', '  New Mix  ', '   ');
+      expect(remote.updatedPlaylists.single, (
+        userId: 'u1',
+        playlistId: 'p1',
+        name: 'New Mix',
+        description: null,
+      ));
+    });
+
+    test('updatePlaylist trims nonblank description and keeps it', () async {
+      await repo.updatePlaylist('p1', 'New Mix', '  Fresh  ');
+      expect(remote.updatedPlaylists.single, (
+        userId: 'u1',
+        playlistId: 'p1',
+        name: 'New Mix',
+        description: 'Fresh',
+      ));
+    });
+
+    test('updatePlaylist rejects blank or whitespace-only name without writing', () async {
+      for (final name in ['', '   ', '\n\t ']) {
+        await expectLater(
+          repo.updatePlaylist('p1', name, 'desc'),
+          throwsA(
+            isA<ValidationException>().having(
+              (e) => e.message,
+              'message',
+              'Playlist name is required',
+            ),
+          ),
+        );
+      }
+      expect(remote.updatedPlaylists, isEmpty);
     });
   });
 }
