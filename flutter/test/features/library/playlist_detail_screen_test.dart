@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -429,5 +431,115 @@ void main() {
 
     expect(find.text('Track a'), findsOneWidget);
     expect(find.text('Could not load this playlist.'), findsNothing);
+  });
+
+  testWidgets('edit button opens prefilled dialog', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit playlist'), findsOneWidget);
+    final titleField = tester.widget<TextField>(
+      find.byKey(const Key('edit-playlist-title-field')),
+    );
+    final descField = tester.widget<TextField>(
+      find.byKey(const Key('edit-playlist-description-field')),
+    );
+    expect(titleField.controller!.text, 'Mix');
+    expect(descField.controller!.text, 'Chill songs');
+  });
+
+  testWidgets('saving edit updates repo, closes dialog, and refreshes header', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('edit-playlist-title-field')), '  Road Trip  ');
+    await tester.enterText(find.byKey(const Key('edit-playlist-description-field')), '  Driving songs  ');
+    await tester.tap(find.byKey(const Key('edit-playlist-save')));
+    await tester.pumpAndSettle();
+
+    expect(playlistRepo.updateCalls.single, ('p1', 'Road Trip', 'Driving songs'));
+    expect(find.text('Edit playlist'), findsNothing);
+    expect(find.text('Road Trip'), findsNWidgets(2));
+    expect(find.text('Driving songs'), findsOneWidget);
+    expect(find.text('Mix'), findsNothing);
+  });
+
+  testWidgets('blank title shows inline error and does not save', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('edit-playlist-title-field')), '   ');
+    await tester.tap(find.byKey(const Key('edit-playlist-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Title is required.'), findsOneWidget);
+    expect(playlistRepo.updateCalls, isEmpty);
+    expect(find.text('Edit playlist'), findsOneWidget);
+  });
+
+  testWidgets('clearing description removes it from header and sends null', (tester) async {
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('edit-playlist-description-field')), '   ');
+    await tester.tap(find.byKey(const Key('edit-playlist-save')));
+    await tester.pumpAndSettle();
+
+    expect(playlistRepo.updateCalls.single, ('p1', 'Mix', null));
+    expect(find.text('Chill songs'), findsNothing);
+  });
+
+  testWidgets('save failure keeps dialog open with error message', (tester) async {
+    playlistRepo.failUpdate = true;
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('edit-playlist-title-field')), 'Road Trip');
+    await tester.tap(find.byKey(const Key('edit-playlist-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not update this playlist.'), findsOneWidget);
+    expect(find.text('Edit playlist'), findsOneWidget);
+    final titleField = tester.widget<TextField>(
+      find.byKey(const Key('edit-playlist-title-field')),
+    );
+    expect(titleField.controller!.text, 'Road Trip');
+    expect(find.text('Mix'), findsNWidgets(2));
+  });
+
+  testWidgets('save button is disabled while update is in flight', (tester) async {
+    final gate = Completer<void>();
+    playlistRepo.updateCompleter = gate;
+    await pumpDetail(tester);
+    await tester.tap(find.byKey(const Key('edit-playlist-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('edit-playlist-title-field')), 'Road Trip');
+    await tester.tap(find.byKey(const Key('edit-playlist-save')));
+    await tester.pump();
+
+    final saveButton = tester.widget<FilledButton>(
+      find.byKey(const Key('edit-playlist-save')),
+    );
+    expect(saveButton.onPressed, isNull);
+    expect(playlistRepo.updateCalls, hasLength(1));
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(playlistRepo.updateCalls, hasLength(1));
+    expect(find.text('Edit playlist'), findsNothing);
+  });
+
+  testWidgets('edit button is hidden when playlist metadata failed to load', (tester) async {
+    playlistRepo.failGetPlaylists = true;
+    await pumpDetail(tester);
+
+    expect(find.text('Could not load this playlist.'), findsOneWidget);
+    expect(find.byKey(const Key('edit-playlist-button')), findsNothing);
   });
 }

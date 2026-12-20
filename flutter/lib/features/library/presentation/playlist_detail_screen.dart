@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/errors/friendly_error.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/cover_art.dart';
 import '../../player/presentation/player_providers.dart';
@@ -55,6 +56,15 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => AddSongsSheet(controller: controller),
+    );
+  }
+
+  Future<void> _openEdit() async {
+    final playlist = _controller().playlist;
+    if (playlist == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _EditPlaylistDialog(controller: _controller()),
     );
   }
 
@@ -281,6 +291,13 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           appBar: AppBar(
             title: Text(controller.playlist?.title ?? 'Playlist'),
             actions: [
+              if (controller.playlist != null)
+                IconButton(
+                  key: const Key('edit-playlist-button'),
+                  tooltip: 'Edit playlist',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: _openEdit,
+                ),
               IconButton(
                 tooltip: 'Delete playlist',
                 icon: const Icon(Icons.delete_outline),
@@ -291,6 +308,121 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           body: _buildBody(context, controller),
         );
       },
+    );
+  }
+}
+
+class _EditPlaylistDialog extends StatefulWidget {
+  const _EditPlaylistDialog({required this.controller});
+
+  final PlaylistDetailController controller;
+
+  @override
+  State<_EditPlaylistDialog> createState() => _EditPlaylistDialogState();
+}
+
+class _EditPlaylistDialogState extends State<_EditPlaylistDialog> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(
+      text: widget.controller.playlist?.title ?? '',
+    );
+    _descriptionController = TextEditingController(
+      text: widget.controller.playlist?.description ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'Title is required.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final description = _descriptionController.text.trim();
+    try {
+      await widget.controller.updatePlaylist(
+        title,
+        description.isEmpty ? null : description,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e is AppException
+            ? e.message
+            : friendlyErrorMessage(
+                e,
+                fallback: 'Could not update this playlist.',
+              );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit playlist'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('edit-playlist-title-field'),
+            controller: _titleController,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Title'),
+          ),
+          TextField(
+            key: const Key('edit-playlist-description-field'),
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Description'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              key: const Key('edit-playlist-error'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('edit-playlist-cancel'),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('edit-playlist-save'),
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Save'),
+        ),
+      ],
     );
   }
 }
