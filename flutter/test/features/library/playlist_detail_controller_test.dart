@@ -185,6 +185,21 @@ void main() {
     },
   );
 
+  test(
+    'addTrack succeeds locally when post-add refresh fails',
+    () async {
+      repo.playlistTracks = [track('a'), track('b')];
+      final controller = createController();
+      await controller.load();
+      repo.failGetPlaylistTracks = true;
+
+      await controller.addTrack(track('c'));
+
+      expect(repo.addTrackCalls.single, ('p1', 'c'));
+      expect(controller.tracks.map((t) => t.videoId), ['a', 'b', 'c']);
+    },
+  );
+
   test('deletePlaylist calls repository and surfaces Could not delete this playlist. on failure', () async {
     repo.playlistTracks = [track('a')];
     final controller = createController();

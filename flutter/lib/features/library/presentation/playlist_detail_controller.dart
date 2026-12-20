@@ -135,9 +135,6 @@ class PlaylistDetailController extends ChangeNotifier {
   Future<void> addTrack(Track track) async {
     try {
       await playlistRepository.addTrack(playlistId, track.videoId);
-      final fresh = await playlistRepository.getPlaylistTracks(playlistId);
-      _tracks = fresh;
-      _notify();
     } catch (e) {
       throw AppException(
         friendlyErrorMessage(
@@ -145,6 +142,17 @@ class PlaylistDetailController extends ChangeNotifier {
           fallback: 'Could not add the track to this playlist.',
         ),
       );
+    }
+    if (!_tracks.any((t) => t.videoId == track.videoId)) {
+      _tracks = [..._tracks, track];
+      _notify();
+    }
+    try {
+      final fresh = await playlistRepository.getPlaylistTracks(playlistId);
+      _tracks = fresh;
+      _notify();
+    } catch (_) {
+      // Best-effort refresh; the added track is already in the local list.
     }
   }
 }
