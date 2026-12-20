@@ -79,6 +79,39 @@ class PlaylistDetailController extends ChangeNotifier {
     }
   }
 
+  Future<void> updatePlaylist(String title, String? description) async {
+    final current = _playlist;
+    if (current == null) {
+      throw const AppException('Could not update this playlist.');
+    }
+    final trimmedTitle = title.trim();
+    final trimmedDescription = description?.trim();
+    final normalizedDescription =
+        (trimmedDescription == null || trimmedDescription.isEmpty)
+        ? null
+        : trimmedDescription;
+    try {
+      await playlistRepository.updatePlaylist(
+        playlistId,
+        trimmedTitle,
+        normalizedDescription,
+      );
+    } catch (e) {
+      throw AppException(
+        friendlyErrorMessage(e, fallback: 'Could not update this playlist.'),
+      );
+    }
+    _playlist = Playlist(
+      playlistId: current.playlistId,
+      title: trimmedTitle,
+      description: normalizedDescription,
+      thumbnailUrl: current.thumbnailUrl,
+      trackCount: current.trackCount,
+      isOwner: current.isOwner,
+    );
+    _notify();
+  }
+
   Future<void> removeTrack(Track track) async {
     try {
       await playlistRepository.removeTrack(playlistId, track.videoId);

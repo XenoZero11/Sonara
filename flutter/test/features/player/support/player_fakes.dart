@@ -308,6 +308,36 @@ class FakePlaylistRepository implements PlaylistRepository {
     return playlist;
   }
 
+  final List<(String, String, String?)> updateCalls = [];
+  bool failUpdate = false;
+  Completer<void>? updateCompleter;
+
+  @override
+  Future<void> updatePlaylist(
+    String playlistId,
+    String name,
+    String? description,
+  ) async {
+    updateCalls.add((playlistId, name, description));
+    final gate = updateCompleter;
+    if (gate != null) await gate.future;
+    if (failUpdate) throw Exception('updatePlaylist failed');
+    final index = playlists.indexWhere((p) => p.playlistId == playlistId);
+    if (index < 0) return;
+    final old = playlists[index];
+    final trimmedDescription = description?.trim();
+    playlists[index] = Playlist(
+      playlistId: old.playlistId,
+      title: name.trim(),
+      description: trimmedDescription == null || trimmedDescription.isEmpty
+          ? null
+          : trimmedDescription,
+      thumbnailUrl: old.thumbnailUrl,
+      trackCount: old.trackCount,
+      isOwner: old.isOwner,
+    );
+  }
+
   @override
   Future<void> deletePlaylist(String playlistId) async {
     deleteCalls.add(playlistId);

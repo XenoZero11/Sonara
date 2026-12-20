@@ -220,4 +220,73 @@ void main() {
       ),
     );
   });
+
+  test('updatePlaylist trims input, updates metadata, and preserves other fields', () async {
+    repo.playlists = [
+      const Playlist(
+        playlistId: 'p1',
+        title: 'Mix',
+        description: 'Chill songs',
+        thumbnailUrl: 'https://cover',
+        trackCount: 4,
+      ),
+    ];
+    final controller = createController();
+    await controller.load();
+
+    await controller.updatePlaylist('  New Mix  ', '  Fresh  ');
+
+    expect(repo.updateCalls.single, ('p1', 'New Mix', 'Fresh'));
+    final updated = controller.playlist!;
+    expect(updated.title, 'New Mix');
+    expect(updated.description, 'Fresh');
+    expect(updated.thumbnailUrl, 'https://cover');
+    expect(updated.trackCount, 4);
+    expect(updated.isOwner, isTrue);
+  });
+
+  test('updatePlaylist normalizes blank description to null', () async {
+    final controller = createController();
+    await controller.load();
+
+    await controller.updatePlaylist('Mix', '   ');
+
+    expect(repo.updateCalls.single, ('p1', 'Mix', null));
+    expect(controller.playlist!.description, isNull);
+  });
+
+  test('updatePlaylist failure keeps old metadata and throws AppException', () async {
+    final controller = createController();
+    await controller.load();
+    repo.failUpdate = true;
+
+    await expectLater(
+      controller.updatePlaylist('New Mix', 'Fresh'),
+      throwsA(
+        isA<AppException>().having(
+          (e) => e.message,
+          'message',
+          'Could not update this playlist.',
+        ),
+      ),
+    );
+    expect(controller.playlist!.title, 'Mix');
+    expect(controller.playlist!.description, 'Chill songs');
+  });
+
+  test('updatePlaylist before load throws and does not call repository', () async {
+    final controller = createController();
+
+    await expectLater(
+      controller.updatePlaylist('New Mix', null),
+      throwsA(
+        isA<AppException>().having(
+          (e) => e.message,
+          'message',
+          'Could not update this playlist.',
+        ),
+      ),
+    );
+    expect(repo.updateCalls, isEmpty);
+  });
 }
