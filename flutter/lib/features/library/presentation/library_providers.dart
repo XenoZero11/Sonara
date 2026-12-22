@@ -67,13 +67,13 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
     try {
       final results = await Future.wait<Object>([
         _trackRepository.getTracks(),
-        _trackRepository.getLikedTracks(),
         _playlistRepository.getPlaylists(),
       ]);
+      final tracks = results[0] as List<Track>;
       return LibrarySnapshot(
-        tracks: results[0] as List<Track>,
-        liked: results[1] as List<Track>,
-        playlists: results[2] as List<Playlist>,
+        tracks: tracks,
+        liked: [for (final t in tracks) if (t.isLiked) t],
+        playlists: results[1] as List<Playlist>,
       );
     } catch (error) {
       throw AppException(
@@ -82,9 +82,11 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
     }
   }
 
-  Future<void> refresh() async {
-    // ignore: invalid_use_of_internal_member
-    state = const AsyncLoading<LibrarySnapshot>().copyWithPrevious(state);
+  Future<void> refresh({bool silent = false}) async {
+    if (!silent) {
+      // ignore: invalid_use_of_internal_member
+      state = const AsyncLoading<LibrarySnapshot>().copyWithPrevious(state);
+    }
     final next = await AsyncValue.guard<LibrarySnapshot>(build);
     if (!ref.mounted) return;
     state = next;

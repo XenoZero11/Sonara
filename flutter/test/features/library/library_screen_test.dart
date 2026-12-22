@@ -281,7 +281,7 @@ void main() {
   testWidgets('Liked tab tap plays liked queue and swipe unlike removes row', (
     tester,
   ) async {
-    trackRepo.liked = [track('a', isLiked: true), track('b', isLiked: true)];
+    trackRepo.tracks = [track('a', isLiked: true), track('b', isLiked: true)];
     final container = await pumpLibrary(tester);
     await tester.tap(find.text('Liked'));
     await tester.pumpAndSettle();
@@ -317,7 +317,7 @@ void main() {
     tester,
   ) async {
     trackRepo
-      ..liked = [track('a', isLiked: true)]
+      ..tracks = [track('a', isLiked: true)]
       ..failSetLiked = true;
     final container = await pumpLibrary(tester);
     await tester.tap(find.text('Liked'));

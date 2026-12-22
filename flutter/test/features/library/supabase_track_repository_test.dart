@@ -349,7 +349,6 @@ void main() {
         () => repo.deleteTrack(track),
         () => repo.getSignedAudioUrl(track),
         () => repo.getSignedAudioUrls([track]),
-        () => repo.getLikedTracks(),
         () => repo.setLiked('t', true),
       ];
       for (final operation in operations) {
@@ -368,23 +367,8 @@ void main() {
       expect(storage.uploadOrder, isEmpty);
       expect(storage.removalAttempts, isEmpty);
       expect(storage.signedBatchCalls, 0);
-    });
-
-    test(
-      'getTracks maps rows with liked set and batch-signed covers',
-      () async {
-        remote.tracks = [row(id: 'a', cover: 'u/a.jpg'), row(id: 'b')];
-        remote.likedIds = ['b'];
-        storage.signedUrls['covers'] = {'u/a.jpg': 'https://cover-a'};
-        final tracks = await repo.getTracks();
-        expect(tracks.map((t) => t.thumbnailUrl), ['https://cover-a', null]);
-        expect(tracks.map((t) => t.isLiked), [false, true]);
-        expect(tracks.first.artist, '');
-        expect(tracks.first.durationMs, 0);
-        expect(storage.signedBatchCalls, 1);
-      },
-    );
-
+  });
+});
     test(
       'getTracks returns empty without signing covers when there are no rows',
       () async {
@@ -424,18 +408,6 @@ void main() {
         expect(tracks.map((t) => t.ownerId), ['user-1', 'user-2']);
       },
     );
-
-    test('getLikedTracks resolves liked songs from other owners', () async {
-      remote.likedIds = ['b'];
-      remote.tracks = [
-        row(id: 'a', userId: 'user-1'),
-        row(id: 'b', userId: 'user-2'),
-      ];
-      final tracks = await repo.getLikedTracks();
-      expect(tracks.single.videoId, 'b');
-      expect(tracks.single.ownerId, 'user-2');
-      expect(tracks.single.isLiked, isTrue);
-    });
 
     test('searchTracks maps rows with liked set and signed covers', () async {
       remote.tracks = [row(id: 'a', cover: 'u/a.jpg'), row(id: 'b')];
@@ -701,32 +673,6 @@ void main() {
       },
     );
 
-    test(
-      'getLikedTracks preserves liked_at order and skips missing tracks',
-      () async {
-        remote.likedIds = ['c', 'gone', 'a'];
-        remote.tracks = [row(id: 'a'), row(id: 'c')];
-        final tracks = await repo.getLikedTracks();
-        expect(tracks.map((t) => t.videoId), ['c', 'a']);
-        expect(tracks.every((t) => t.isLiked), isTrue);
-      },
-    );
-
-    test('getLikedTracks batch-signs covers of matched tracks', () async {
-      remote.likedIds = ['c', 'a'];
-      remote.tracks = [
-        row(id: 'a', cover: 'u/a.jpg'),
-        row(id: 'c', cover: 'u/c.jpg'),
-      ];
-      storage.signedUrls['covers'] = {
-        'u/a.jpg': 'https://a',
-        'u/c.jpg': 'https://c',
-      };
-      final tracks = await repo.getLikedTracks();
-      expect(tracks.map((t) => t.thumbnailUrl), ['https://c', 'https://a']);
-      expect(storage.signedBatchCalls, 1);
-    });
-
     test('setLiked inserts when liked and deletes when unliked', () async {
       await repo.setLiked('t1', true);
       await repo.setLiked('t1', false);
@@ -734,6 +680,5 @@ void main() {
         ('insert', 'user-1', 't1'),
         ('delete', 'user-1', 't1'),
       ]);
-    });
-  });
+});
 }

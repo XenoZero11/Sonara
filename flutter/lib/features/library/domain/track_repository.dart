@@ -8,6 +8,5 @@ abstract class TrackRepository {
   Future<void> deleteTrack(Track track);
   Future<String> getSignedAudioUrl(Track track);
   Future<Map<String, String>> getSignedAudioUrls(List<Track> tracks);
-  Future<List<Track>> getLikedTracks();
   Future<void> setLiked(String trackId, bool liked);
 }

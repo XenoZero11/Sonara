@@ -235,12 +235,6 @@ class FakeTrackRepository implements TrackRepository {
     deletedTracks.add(track);
   }
 
-  @override
-  Future<List<Track>> getLikedTracks() async {
-    getLikedTracksCalls++;
-    if (failGetLikedTracks) throw Exception('getLikedTracks failed');
-    return List<Track>.of(liked);
-  }
 }
 
 class FakePlaylistRepository implements PlaylistRepository {

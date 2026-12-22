@@ -209,23 +209,9 @@ class SupabaseTrackRepository implements TrackRepository {
     return urls;
   }
 
-  @override
-  Future<List<Track>> getLikedTracks() async {
-    final userId = _requireUserId();
-    final likedIds = await remote.listLikedSongIds(userId);
-    final rows = await remote.listTracks();
-    final rowsById = <String, TrackRow>{for (final row in rows) row.id: row};
-    final likedRows = <TrackRow>[];
-    for (final id in likedIds) {
-      final row = rowsById[id];
-      if (row != null) likedRows.add(row);
-    }
-    final signedCovers = await _signCovers(likedRows);
-    return [
-      for (final row in likedRows)
-        _toTrack(row, isLiked: true, signedCovers: signedCovers),
-    ];
-  }
+  // getLikedTracks telah dihapus karena liked status sekarang dihitung
+  // dari tracks yang didapat dari getTracks() di LibraryController.build().
+  // Metode ini dihapus untuk mencegah double-fetch seluruh tabel tracks.
 
   @override
   Future<void> setLiked(String trackId, bool liked) async {

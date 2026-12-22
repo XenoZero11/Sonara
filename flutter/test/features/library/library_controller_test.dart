@@ -27,7 +27,7 @@ void main() {
 
   setUp(() {
     trackRepo = FakeTrackRepository()
-      ..tracks = [track('a'), track('b')]
+      ..tracks = [track('a', isLiked: true), track('b')]
       ..liked = [track('a', isLiked: true)]
       ..urls.addAll({'a': 'https://a', 'b': 'https://b'});
     playlistRepo = FakePlaylistRepository()
@@ -52,7 +52,7 @@ void main() {
     expect(snapshot.liked.single.isLiked, isTrue);
     expect(snapshot.playlists.single.title, 'Mix');
     expect(trackRepo.getTracksCalls, 1);
-    expect(trackRepo.getLikedTracksCalls, 1);
+    expect(trackRepo.getLikedTracksCalls, 0);
     expect(playlistRepo.getPlaylistsCalls, 1);
   });
 

@@ -33,7 +33,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   void _handleTabChanged() {
-    if (mounted) setState(() {});
+    // Hanya rebuild saat index tab benar-benar berubah, bukan saat animasi sedang berjalan
+    if (mounted && !_tabController.indexIsChanging) setState(() {});
   }
 
   @override
@@ -47,7 +48,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(libraryControllerProvider.notifier).refresh();
+      ref
+          .read(libraryControllerProvider.notifier)
+          .refresh(silent: true);
     }
   }
 

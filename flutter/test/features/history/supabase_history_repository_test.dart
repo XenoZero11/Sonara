@@ -61,9 +61,6 @@ class FakeTrackRepository implements TrackRepository {
       throw UnimplementedError();
 
   @override
-  Future<List<Track>> getLikedTracks() async => throw UnimplementedError();
-
-  @override
   Future<void> setLiked(String trackId, bool liked) async =>
       throw UnimplementedError();
 }

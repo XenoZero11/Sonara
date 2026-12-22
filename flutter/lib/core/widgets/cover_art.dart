@@ -36,6 +36,9 @@ class CoverArt extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (_, _) => fallback,
               errorWidget: (_, _, _) => fallback,
+              cacheKey: trimmed,
+              memCacheWidth: size.toInt(),
+              memCacheHeight: size.toInt(),
             ),
     );
   }
