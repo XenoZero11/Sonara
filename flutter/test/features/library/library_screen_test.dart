@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonara/core/theme/app_theme.dart';
 import 'package:sonara/core/theme/app_theme_data.dart';
+import 'package:sonara/features/auth/presentation/auth_providers.dart';
 import 'package:sonara/features/history/presentation/history_providers.dart';
 import 'package:sonara/features/library/domain/playlist.dart';
 import 'package:sonara/features/library/domain/track.dart';
@@ -20,6 +21,7 @@ Track track(
   int durationMs = 100000,
   bool isLiked = false,
   String? thumbnailUrl,
+  String? ownerId,
 }) {
   return Track(
     videoId: id,
@@ -28,6 +30,7 @@ Track track(
     durationMs: durationMs,
     thumbnailUrl: thumbnailUrl,
     isLiked: isLiked,
+    ownerId: ownerId,
   );
 }
 
@@ -51,6 +54,7 @@ void main() {
   Future<ProviderContainer> pumpLibrary(
     WidgetTester tester, {
     Size size = const Size(390, 844),
+    String? currentUserId = 'me',
   }) async {
     tester.view.physicalSize = Size(size.width * 3, size.height * 3);
     tester.view.devicePixelRatio = 3;
@@ -62,6 +66,7 @@ void main() {
           trackRepositoryProvider.overrideWithValue(trackRepo),
           playlistRepositoryProvider.overrideWithValue(playlistRepo),
           historyRepositoryProvider.overrideWithValue(history),
+          currentUserIdProvider.overrideWithValue(currentUserId),
         ],
         child: MaterialApp(
           theme: buildThemeData(AppTheme.youtubeMusic),
@@ -77,8 +82,9 @@ void main() {
   }
 
   Future<(ProviderContainer, GoRouter)> pumpLibraryRouter(
-    WidgetTester tester,
-  ) async {
+    WidgetTester tester, {
+    String? currentUserId = 'me',
+  }) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -101,6 +107,7 @@ void main() {
           trackRepositoryProvider.overrideWithValue(trackRepo),
           playlistRepositoryProvider.overrideWithValue(playlistRepo),
           historyRepositoryProvider.overrideWithValue(history),
+          currentUserIdProvider.overrideWithValue(currentUserId),
         ],
         child: MaterialApp.router(
           theme: buildThemeData(AppTheme.youtubeMusic),
@@ -170,7 +177,10 @@ void main() {
     'delete song asks confirmation; Cancel keeps row, Delete removes it and calls repository',
     (tester) async {
       trackRepo
-        ..tracks = [track('a'), track('b')]
+        ..tracks = [
+          track('a', ownerId: 'me'),
+          track('b', ownerId: 'me'),
+        ]
         ..liked = [track('a', isLiked: true)];
       await pumpLibrary(tester);
 
@@ -208,7 +218,7 @@ void main() {
     tester,
   ) async {
     trackRepo
-      ..tracks = [track('a')]
+      ..tracks = [track('a', ownerId: 'me')]
       ..failDeleteTrack = true;
     await pumpLibrary(tester);
 
@@ -220,6 +230,40 @@ void main() {
     expect(find.text('Track a'), findsOneWidget);
     expect(find.text('Could not delete this song.'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget);
+  });
+
+  testWidgets('hides delete button for songs owned by other users', (
+    tester,
+  ) async {
+    trackRepo
+      ..tracks = [
+        track('mine', ownerId: 'me'),
+        track('other', ownerId: 'someone-else'),
+      ]
+      ..liked = [];
+    await pumpLibrary(tester);
+
+    expect(find.text('Track mine'), findsOneWidget);
+    expect(find.text('Track other'), findsOneWidget);
+    expect(find.byTooltip('Delete song'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete song'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-dialog-confirm')));
+    await tester.pumpAndSettle();
+    expect(trackRepo.deletedTracks.single.videoId, 'mine');
+    expect(find.text('Track other'), findsOneWidget);
+  });
+
+  testWidgets('hides delete buttons when current user is unknown', (
+    tester,
+  ) async {
+    trackRepo
+      ..tracks = [track('a', ownerId: 'me')]
+      ..liked = [];
+    await pumpLibrary(tester, currentUserId: null);
+
+    expect(find.byTooltip('Delete song'), findsNothing);
   });
 
   testWidgets('Liked tab shows empty state', (tester) async {

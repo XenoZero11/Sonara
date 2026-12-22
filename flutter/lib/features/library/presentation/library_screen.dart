@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/friendly_error.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../auth/presentation/auth_providers.dart';
 import '../domain/playlist.dart';
 import '../domain/track.dart';
 import 'library_providers.dart';
@@ -129,12 +130,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   Widget _buildBody(
     AsyncValue<LibrarySnapshot> library,
     LibrarySnapshot? snapshot,
+    String? currentUserId,
   ) {
     if (snapshot != null) {
       return TabBarView(
         controller: _tabController,
         children: [
-          SongsTab(tracks: snapshot.tracks, onDelete: _deleteTrack),
+          SongsTab(
+            tracks: snapshot.tracks,
+            onDelete: _deleteTrack,
+            currentUserId: currentUserId,
+          ),
           LikedTab(liked: snapshot.liked, onUnlike: _unlike),
           PlaylistsTab(
             playlists: snapshot.playlists,
@@ -174,6 +180,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryControllerProvider);
+    final currentUserId = ref.watch(currentUserIdProvider);
     final isPlaylistsTab = _tabController.index == 2;
     return Scaffold(
       appBar: AppBar(
@@ -187,7 +194,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ],
         ),
       ),
-      body: _buildBody(library, library.value),
+      body: _buildBody(library, library.value, currentUserId),
       floatingActionButton: isPlaylistsTab
           ? FloatingActionButton(
               key: const Key('new-playlist-fab'),

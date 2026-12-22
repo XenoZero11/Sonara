@@ -16,6 +16,12 @@ final authGatewayProvider = Provider<AuthGateway>(
 final sessionControllerProvider =
     NotifierProvider<SessionController, AuthState>(SessionController.new);
 
+/// User id yang sedang login, atau null saat belum/sedang keluar.
+final currentUserIdProvider = Provider<String?>((ref) {
+  final state = ref.watch(sessionControllerProvider);
+  return state is AuthSignedIn ? state.session.userId : null;
+});
+
 class SessionController extends Notifier<AuthState> {
   bool _initialized = false;
   Future<void>? _ensureFuture;

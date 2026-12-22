@@ -24,6 +24,7 @@ class Track {
     this.setVideoId,
     this.audioPath,
     this.coverPath,
+    this.ownerId,
   });
 
   final String videoId;
@@ -36,6 +37,7 @@ class Track {
   final String? setVideoId;
   final String? audioPath;
   final String? coverPath;
+  final String? ownerId;
 
   /// `3:32` — what the list rows show.
   String get durationLabel => formatDuration(durationMs);
@@ -55,6 +57,7 @@ class Track {
     Object? setVideoId = _unset,
     Object? audioPath = _unset,
     Object? coverPath = _unset,
+    Object? ownerId = _unset,
   }) {
     return Track(
       videoId: videoId ?? this.videoId,
@@ -75,6 +78,7 @@ class Track {
       coverPath: identical(coverPath, _unset)
           ? this.coverPath
           : coverPath as String?,
+      ownerId: identical(ownerId, _unset) ? this.ownerId : ownerId as String?,
     );
   }
 }

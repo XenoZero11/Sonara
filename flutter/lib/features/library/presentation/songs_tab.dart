@@ -8,10 +8,16 @@ import '../../player/presentation/player_providers.dart';
 import '../domain/track.dart';
 
 class SongsTab extends ConsumerWidget {
-  const SongsTab({super.key, required this.tracks, required this.onDelete});
+  const SongsTab({
+    super.key,
+    required this.tracks,
+    required this.onDelete,
+    required this.currentUserId,
+  });
 
   final List<Track> tracks;
   final Future<void> Function(Track track) onDelete;
+  final String? currentUserId;
 
   Future<void> _playShuffled(WidgetRef ref, BuildContext context) async {
     final controller = ref.read(playerControllerProvider.notifier);
@@ -83,11 +89,13 @@ class SongsTab extends ConsumerWidget {
                       track.durationLabel,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    IconButton(
-                      tooltip: 'Delete song',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => onDelete(track),
-                    ),
+                    if (currentUserId != null &&
+                        track.ownerId == currentUserId)
+                      IconButton(
+                        tooltip: 'Delete song',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => onDelete(track),
+                      ),
                   ],
                 ),
                 onTap: () => playWithFeedback(
