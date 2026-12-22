@@ -136,6 +136,9 @@ class SupabaseTrackRepository implements TrackRepository {
   @override
   Future<void> deleteTrack(Track track) async {
     final userId = _requireUserId();
+    if (track.ownerId != null && track.ownerId != userId) {
+      throw const ValidationException('Cannot delete another user\'s track');
+    }
     final audioPath = track.audioPath;
     if (audioPath != null && audioPath.trim().isNotEmpty) {
       await storage.remove('audio', [audioPath]);

@@ -177,10 +177,7 @@ void main() {
     'delete song asks confirmation; Cancel keeps row, Delete removes it and calls repository',
     (tester) async {
       trackRepo
-        ..tracks = [
-          track('a', ownerId: 'me'),
-          track('b', ownerId: 'me'),
-        ]
+        ..tracks = [track('a', ownerId: 'me'), track('b', ownerId: 'me')]
         ..liked = [track('a', isLiked: true)];
       await pumpLibrary(tester);
 
@@ -239,12 +236,14 @@ void main() {
       ..tracks = [
         track('mine', ownerId: 'me'),
         track('other', ownerId: 'someone-else'),
+        track('legacy'),
       ]
       ..liked = [];
     await pumpLibrary(tester);
 
     expect(find.text('Track mine'), findsOneWidget);
     expect(find.text('Track other'), findsOneWidget);
+    expect(find.text('Track legacy'), findsOneWidget);
     expect(find.byTooltip('Delete song'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Delete song'));

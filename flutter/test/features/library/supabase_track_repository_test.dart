@@ -412,15 +412,18 @@ void main() {
       expect(remote.searchPatterns.single, r'%50\%\_off\\x%');
     });
 
-    test('getTracks includes songs from other users and maps ownerId', () async {
-      remote.tracks = [
-        row(id: 'a', userId: 'user-1'),
-        row(id: 'b', userId: 'user-2'),
-      ];
-      final tracks = await repo.getTracks();
-      expect(tracks.map((t) => t.videoId), ['a', 'b']);
-      expect(tracks.map((t) => t.ownerId), ['user-1', 'user-2']);
-    });
+    test(
+      'getTracks includes songs from other users and maps ownerId',
+      () async {
+        remote.tracks = [
+          row(id: 'a', userId: 'user-1'),
+          row(id: 'b', userId: 'user-2'),
+        ];
+        final tracks = await repo.getTracks();
+        expect(tracks.map((t) => t.videoId), ['a', 'b']);
+        expect(tracks.map((t) => t.ownerId), ['user-1', 'user-2']);
+      },
+    );
 
     test('getLikedTracks resolves liked songs from other owners', () async {
       remote.likedIds = ['b'];
@@ -594,6 +597,25 @@ void main() {
         expect(storage.removed.map((r) => r.$1), ['audio']);
         expect(storage.removed.single.$2, ['u/t2.mp3']);
         expect(remote.deletedRows, [('user-1', 't2')]);
+      },
+    );
+
+    test(
+      'deleteTrack rejects tracks owned by another user before storage',
+      () async {
+        await expectLater(
+          repo.deleteTrack(
+            Track(
+              videoId: 't1',
+              title: 'T',
+              audioPath: 'u/t1.mp3',
+              ownerId: 'someone-else',
+            ),
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+        expect(storage.removalAttempts, isEmpty);
+        expect(remote.deletedRows, isEmpty);
       },
     );
 
