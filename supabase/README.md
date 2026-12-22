@@ -16,6 +16,13 @@ Panduan menyiapkan project Supabase gratis untuk backend Sonara (auth, database,
 
 > **Menjalankan ulang migrasi:** `0001_init.sql` ditujukan untuk project Supabase baru. Tabel, fungsi, trigger, index, dan bucket sudah idempoten, tetapi `create policy` akan gagal jika policy dengan nama yang sama sudah ada. Untuk project yang sudah pernah menjalankan migrasi ini, drop policy lama terlebih dahulu (misalnya lewat SQL Editor) atau reset project, baru jalankan ulang file migrasi.
 
+## Migrasi 0002 — katalog bersama
+
+`migrations/0002_shared_catalog.sql` membuat semua user yang login bisa melihat dan
+memutar lagu semua akun (Library & Search jadi katalog bersama). Upload/hapus lagu
+tetap hanya untuk pemiliknya. Jalankan file ini sekali lewat Supabase Dashboard →
+SQL Editor setelah `0001_init.sql`.
+
 ## 3. Atur Authentication (Email tanpa konfirmasi)
 
 1. Buka **Authentication → Providers → Email**.
