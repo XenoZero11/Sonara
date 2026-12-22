@@ -36,7 +36,7 @@ class SupabaseTrackRepository implements TrackRepository {
   @override
   Future<List<Track>> getTracks() async {
     final userId = _requireUserId();
-    final rows = await remote.listTracks(userId);
+    final rows = await remote.listTracks();
     final likedIds = (await remote.listLikedSongIds(userId)).toSet();
     return _mapRows(rows, likedIds);
   }
@@ -47,7 +47,7 @@ class SupabaseTrackRepository implements TrackRepository {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
     final pattern = '%${escapeLikePattern(trimmed)}%';
-    final rows = await remote.searchTracks(userId, pattern);
+    final rows = await remote.searchTracks(pattern);
     final likedIds = (await remote.listLikedSongIds(userId)).toSet();
     return _mapRows(rows, likedIds);
   }
@@ -129,6 +129,7 @@ class SupabaseTrackRepository implements TrackRepository {
       isLiked: false,
       audioPath: row.audioPath,
       coverPath: row.coverPath,
+      ownerId: userId,
     );
   }
 
@@ -209,7 +210,7 @@ class SupabaseTrackRepository implements TrackRepository {
   Future<List<Track>> getLikedTracks() async {
     final userId = _requireUserId();
     final likedIds = await remote.listLikedSongIds(userId);
-    final rows = await remote.listTracks(userId);
+    final rows = await remote.listTracks();
     final rowsById = <String, TrackRow>{for (final row in rows) row.id: row};
     final likedRows = <TrackRow>[];
     for (final id in likedIds) {
@@ -279,6 +280,7 @@ class SupabaseTrackRepository implements TrackRepository {
       isLiked: isLiked,
       audioPath: row.audioPath,
       coverPath: row.coverPath,
+      ownerId: row.userId,
     );
   }
 

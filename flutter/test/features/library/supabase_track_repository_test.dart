@@ -12,7 +12,7 @@ class FakeTrackRemoteDataSource implements TrackRemoteDataSource {
   final List<String> calls = [];
   List<TrackRow> tracks = [];
   List<String> likedIds = [];
-  final List<({String userId, String pattern})> searchCalls = [];
+  final List<String> searchPatterns = [];
   TrackRow? inserted;
   final List<TrackRow> insertedRows = [];
   bool failInsert = false;
@@ -20,15 +20,15 @@ class FakeTrackRemoteDataSource implements TrackRemoteDataSource {
   final List<(String, String, String)> likedOps = [];
 
   @override
-  Future<List<TrackRow>> listTracks(String userId) async {
+  Future<List<TrackRow>> listTracks() async {
     calls.add('listTracks');
     return List.of(tracks);
   }
 
   @override
-  Future<List<TrackRow>> searchTracks(String userId, String pattern) async {
+  Future<List<TrackRow>> searchTracks(String pattern) async {
     calls.add('searchTracks');
-    searchCalls.add((userId: userId, pattern: pattern));
+    searchPatterns.add(pattern);
     return List.of(tracks);
   }
 
@@ -146,6 +146,7 @@ SupabaseTrackRepository buildRepo({String Function()? idGenerator}) {
 
 TrackRow row({
   String id = 't',
+  String userId = 'user-1',
   String? cover,
   String? audio,
   String? artist,
@@ -154,7 +155,7 @@ TrackRow row({
 }) {
   return TrackRow(
     id: id,
-    userId: 'user-1',
+    userId: userId,
     title: 'Title $id',
     artist: artist,
     album: album,
@@ -406,12 +407,31 @@ void main() {
 
     test('searchTracks trims, returns [] without remote for blank, escapes wildcard', () async {
       expect(await repo.searchTracks('   '), isEmpty);
-      expect(remote.searchCalls, isEmpty);
+      expect(remote.searchPatterns, isEmpty);
       await repo.searchTracks(r' 50%_off\x ');
-      expect(remote.searchCalls.single, (
-        userId: 'user-1',
-        pattern: r'%50\%\_off\\x%',
-      ));
+      expect(remote.searchPatterns.single, r'%50\%\_off\\x%');
+    });
+
+    test('getTracks includes songs from other users and maps ownerId', () async {
+      remote.tracks = [
+        row(id: 'a', userId: 'user-1'),
+        row(id: 'b', userId: 'user-2'),
+      ];
+      final tracks = await repo.getTracks();
+      expect(tracks.map((t) => t.videoId), ['a', 'b']);
+      expect(tracks.map((t) => t.ownerId), ['user-1', 'user-2']);
+    });
+
+    test('getLikedTracks resolves liked songs from other owners', () async {
+      remote.likedIds = ['b'];
+      remote.tracks = [
+        row(id: 'a', userId: 'user-1'),
+        row(id: 'b', userId: 'user-2'),
+      ];
+      final tracks = await repo.getLikedTracks();
+      expect(tracks.single.videoId, 'b');
+      expect(tracks.single.ownerId, 'user-2');
+      expect(tracks.single.isLiked, isTrue);
     });
 
     test('searchTracks maps rows with liked set and signed covers', () async {
@@ -419,7 +439,7 @@ void main() {
       remote.likedIds = ['a'];
       storage.signedUrls['covers'] = {'u/a.jpg': 'https://cover-a'};
       final tracks = await repo.searchTracks('song');
-      expect(remote.searchCalls.single, (userId: 'user-1', pattern: '%song%'));
+      expect(remote.searchPatterns.single, '%song%');
       expect(tracks.map((t) => t.thumbnailUrl), ['https://cover-a', null]);
       expect(tracks.map((t) => t.isLiked), [true, false]);
       expect(storage.signedBatchCalls, 1);
@@ -468,6 +488,7 @@ void main() {
         expect(track.videoId, 'track-1');
         expect(track.isLiked, isFalse);
         expect(track.thumbnailUrl, isNull);
+        expect(track.ownerId, 'user-1');
       },
     );
 

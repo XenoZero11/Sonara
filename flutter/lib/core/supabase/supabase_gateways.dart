@@ -12,21 +12,19 @@ class SupabaseTrackRemoteDataSource implements TrackRemoteDataSource {
   final SupabaseClient _client;
 
   @override
-  Future<List<TrackRow>> listTracks(String userId) async {
+  Future<List<TrackRow>> listTracks() async {
     final data = await _client
         .from('tracks')
         .select()
-        .eq('user_id', userId)
         .order('created_at', ascending: false);
     return data.map(TrackRow.fromMap).toList();
   }
 
   @override
-  Future<List<TrackRow>> searchTracks(String userId, String pattern) async {
+  Future<List<TrackRow>> searchTracks(String pattern) async {
     final data = await _client
         .from('tracks')
         .select()
-        .eq('user_id', userId)
         .or(buildSearchFilter(pattern))
         .order('created_at', ascending: false);
     return data.map(TrackRow.fromMap).toList();

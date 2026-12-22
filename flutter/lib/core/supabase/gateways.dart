@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'rows.dart';
 
 abstract class TrackRemoteDataSource {
-  Future<List<TrackRow>> listTracks(String userId);
-  Future<List<TrackRow>> searchTracks(String userId, String pattern);
+  Future<List<TrackRow>> listTracks();
+  Future<List<TrackRow>> searchTracks(String pattern);
   Future<List<String>> listLikedSongIds(String userId);
   Future<void> insertTrack(TrackRow row);
   Future<void> deleteTrackRow(String userId, String trackId);
