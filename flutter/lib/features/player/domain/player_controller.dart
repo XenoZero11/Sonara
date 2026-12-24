@@ -18,6 +18,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
   Map<String, String> _resolvedUrls = {};
   bool _engineHasQueue = false;
   bool _atQueueEnd = false;
+  bool _suppressIndexEvents = false;
   List<Track> _originalQueue = [];
   List<StreamSubscription<dynamic>> _subscriptions = [];
   final Random _random = Random();
@@ -35,6 +36,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
     _resolvedUrls = {};
     _engineHasQueue = false;
     _atQueueEnd = false;
+    _suppressIndexEvents = false;
     _originalQueue = [];
     _subscriptions = [
       engine.currentIndexStream.listen(_onCurrentIndex),
@@ -53,6 +55,7 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
   }
 
   void _onCurrentIndex(int? index) {
+    if (_suppressIndexEvents) return;
     final snapshot = state;
     if (index == null ||
         index == snapshot.currentIndex ||
@@ -197,18 +200,25 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       );
 
       final engine = _engine;
-      await engine.setQueue(_itemsFor(playable, _resolvedUrls), initialIndex: target);
-      if (!_isCurrent(generation)) return;
-      _engineHasQueue = true;
+      _suppressIndexEvents = true;
+      try {
+        await engine.setQueue(_itemsFor(playable, _resolvedUrls), initialIndex: target);
+        if (!_isCurrent(generation)) return;
+        _engineHasQueue = true;
 
-      await engine.setLoopMode(state.repeatMode);
-      if (!_isCurrent(generation)) return;
+        await engine.setLoopMode(state.repeatMode);
+        if (!_isCurrent(generation)) return;
 
-      await engine.setVolume(_effectiveVolume);
-      if (!_isCurrent(generation)) return;
+        await engine.setVolume(_effectiveVolume);
+        if (!_isCurrent(generation)) return;
 
-      await engine.play();
-      if (!_isCurrent(generation)) return;
+        await engine.play();
+        if (!_isCurrent(generation)) return;
+      } finally {
+        if (generation == _generation) {
+          _suppressIndexEvents = false;
+        }
+      }
 
       state = state.copyWith(isPlaying: true);
       await _recordHistorySafe(activeTrack);
@@ -290,14 +300,21 @@ class PlayerController extends Notifier<PlaybackSnapshot> {
       if (!_isCurrent(generation)) return;
 
       final engine = _engine;
-      await engine.setLoopMode(state.repeatMode);
-      if (!_isCurrent(generation)) return;
+      _suppressIndexEvents = true;
+      try {
+        await engine.setLoopMode(state.repeatMode);
+        if (!_isCurrent(generation)) return;
 
-      await engine.setVolume(_effectiveVolume);
-      if (!_isCurrent(generation)) return;
+        await engine.setVolume(_effectiveVolume);
+        if (!_isCurrent(generation)) return;
 
-      await engine.playIndex(index);
-      if (!_isCurrent(generation)) return;
+        await engine.playIndex(index);
+        if (!_isCurrent(generation)) return;
+      } finally {
+        if (generation == _generation) {
+          _suppressIndexEvents = false;
+        }
+      }
 
       state = state.copyWith(isPlaying: true);
       await _recordHistorySafe(track);

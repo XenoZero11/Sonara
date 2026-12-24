@@ -87,11 +87,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const _SectionHeader('About'),
           ListTile(
-            leading: Image.asset(
-              'assets/images/logo_master.png',
-              width: 32,
-              height: 32,
-              color: colorScheme.primary,
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/images/logo_master.png',
+                width: 36,
+                height: 36,
+                fit: BoxFit.cover,
+              ),
             ),
             title: Text('Sonara'),
             subtitle: Text('Version $kAppVersion'),

@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Dark theme without red accents'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Sonara'), findsOneWidget);
-    expect(find.text('Version 1.0.0'), findsOneWidget);
+    expect(find.text('Version 1.0.2'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('theme-youtube-music')),

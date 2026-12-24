@@ -218,7 +218,7 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('screen-settings')), findsNothing);
     expect(find.text('demo@sonara.app'), findsOneWidget);
-    expect(find.text('Version 1.0.0'), findsOneWidget);
+    expect(find.text('Version 1.0.2'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 

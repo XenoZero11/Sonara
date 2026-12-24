@@ -70,9 +70,12 @@ class FakePlaybackEngine implements PlaybackEngine {
       ),
     );
     eventLog.add('setQueue');
+    onSetQueue?.call(initialIndex);
     final error = setQueueError;
     if (error != null) throw error;
   }
+
+  void Function(int initialIndex)? onSetQueue;
 
   @override
   Future<void> playIndex(int index) async {

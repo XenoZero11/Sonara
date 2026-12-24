@@ -447,6 +447,21 @@ void main() {
     expect(history.recorded, ['a', 'b']);
   });
 
+  test('playTrack suppresses transient index events from engine during setQueue', () async {
+    final a = track('a');
+    final b = track('b');
+    engine.onSetQueue = (initialIndex) {
+      engine.emitIndex(0);
+      engine.emitIndex(initialIndex);
+    };
+
+    await controller.playTrack(b, queue: [a, b], index: 1);
+
+    expect(controller.state.track!.videoId, 'b');
+    expect(controller.state.currentIndex, 1);
+    expect(history.recorded, ['b']);
+  });
+
   test('engine streams update playing, position, and duration', () async {
     engine.emitPlaying(true);
     expect(controller.state.isPlaying, isFalse);

@@ -25,6 +25,10 @@ class CoverArt extends StatelessWidget {
       ),
     );
 
+    final cacheDimension = (size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 2048);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: trimmed == null || trimmed.isEmpty
@@ -36,10 +40,18 @@ class CoverArt extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (_, _) => fallback,
               errorWidget: (_, _, _) => fallback,
-              cacheKey: trimmed,
-              memCacheWidth: size.toInt(),
-              memCacheHeight: size.toInt(),
+              cacheKey: _stableCacheKey(trimmed),
+              memCacheWidth: cacheDimension,
+              memCacheHeight: cacheDimension,
             ),
     );
+  }
+
+  /// Strips rotating query parameters (e.g. Supabase signed URL tokens) so
+  /// covers remain cached across Library, History, Search, and Now Playing.
+  static String _stableCacheKey(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasQuery) return url;
+    return uri.replace(query: '', fragment: '').toString().replaceAll(RegExp(r'[?#]$'), '');
   }
 }
