@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/cover_art.dart';
+import '../../../core/widgets/track_options_sheet.dart';
 import '../../player/presentation/player_providers.dart';
 import '../domain/track.dart';
 
@@ -13,11 +14,13 @@ class SongsTab extends ConsumerWidget {
     required this.tracks,
     required this.onDelete,
     required this.currentUserId,
+    this.onRefresh,
   });
 
   final List<Track> tracks;
   final Future<void> Function(Track track) onDelete;
   final String? currentUserId;
+  final Future<void> Function()? onRefresh;
 
   Future<void> _playShuffled(WidgetRef ref, BuildContext context) async {
     final controller = ref.read(playerControllerProvider.notifier);
@@ -64,49 +67,66 @@ class SongsTab extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 96),
-            itemCount: tracks.length,
-            itemBuilder: (context, index) {
-              final track = tracks[index];
-              return ListTile(
-                key: ValueKey('song-${track.videoId}'),
-                leading: CoverArt(url: track.thumbnailUrl, size: 48),
-                title: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      track.durationLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    if (currentUserId != null &&
-                        track.ownerId == currentUserId)
-                      IconButton(
-                        tooltip: 'Delete song',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => onDelete(track),
+          child: RefreshIndicator(
+            onRefresh: onRefresh ?? () async {},
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 104),
+              itemCount: tracks.length,
+              itemBuilder: (context, index) {
+                final track = tracks[index];
+                final isOwner =
+                    currentUserId != null && track.ownerId == currentUserId;
+                return ListTile(
+                  key: ValueKey('song-${track.videoId}'),
+                  leading: CoverArt(url: track.thumbnailUrl, size: 48),
+                  title: Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        track.durationLabel,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                  ],
-                ),
-                onTap: () => playWithFeedback(
-                  ref,
-                  context,
-                  track,
-                  queue: tracks,
-                  index: index,
-                ),
-              );
-            },
+                      if (isOwner)
+                        IconButton(
+                          tooltip: 'Delete song',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => onDelete(track),
+                        ),
+                      IconButton(
+                        tooltip: 'More options',
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => showTrackOptionsSheet(
+                          context,
+                          ref,
+                          track: track,
+                          queue: tracks,
+                          index: index,
+                          onDelete: isOwner ? onDelete : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: () => playWithFeedback(
+                    ref,
+                    context,
+                    track,
+                    queue: tracks,
+                    index: index,
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],

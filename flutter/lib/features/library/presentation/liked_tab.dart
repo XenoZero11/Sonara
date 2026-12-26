@@ -8,10 +8,16 @@ import '../../player/presentation/player_providers.dart';
 import '../domain/track.dart';
 
 class LikedTab extends ConsumerStatefulWidget {
-  const LikedTab({super.key, required this.liked, required this.onUnlike});
+  const LikedTab({
+    super.key,
+    required this.liked,
+    required this.onUnlike,
+    this.onRefresh,
+  });
 
   final List<Track> liked;
   final Future<void> Function(Track track) onUnlike;
+  final Future<void> Function()? onRefresh;
 
   @override
   ConsumerState<LikedTab> createState() => _LikedTabState();
@@ -83,9 +89,12 @@ class _LikedTabState extends ConsumerState<LikedTab> {
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 96),
-            itemCount: liked.length,
+          child: RefreshIndicator(
+            onRefresh: widget.onRefresh ?? () async {},
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 104),
+              itemCount: liked.length,
             itemBuilder: (context, index) {
               final track = liked[index];
               final generation = _dismissGenerations[track.videoId] ?? 0;
@@ -139,6 +148,7 @@ class _LikedTabState extends ConsumerState<LikedTab> {
                 ),
               );
             },
+            ),
           ),
         ),
       ],

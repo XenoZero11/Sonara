@@ -182,8 +182,14 @@ void main() {
             ),
           );
       await tester.pump();
+      expect(find.byKey(const ValueKey('mini-player-bar')), findsOneWidget);
 
       gateway.signOutCompleter = Completer<void>();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('logout-button')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(const Key('logout-button')));
       await tester.pump();
 
@@ -234,7 +240,13 @@ void main() {
             ),
           );
       await tester.pump();
+      expect(find.byKey(const ValueKey('mini-player-bar')), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('logout-button')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(const Key('logout-button')));
       await tester.pumpAndSettle();
 

@@ -110,9 +110,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: Text(
-            track.durationLabel,
-            style: Theme.of(context).textTheme.bodySmall,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                track.durationLabel,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              IconButton(
+                tooltip: 'More options',
+                icon: const Icon(Icons.more_vert),
+                onPressed: () => _showActions(track, state.results, index),
+              ),
+            ],
           ),
           onTap: () => playWithFeedback(
             ref,

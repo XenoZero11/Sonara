@@ -9,11 +9,13 @@ class PlaylistsTab extends StatelessWidget {
     required this.playlists,
     required this.onOpen,
     required this.onDelete,
+    this.onRefresh,
   });
 
   final List<Playlist> playlists;
   final Future<void> Function(Playlist playlist) onOpen;
   final Future<void> Function(Playlist playlist) onDelete;
+  final Future<void> Function()? onRefresh;
 
   Widget _cover(BuildContext context, Playlist playlist) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -40,8 +42,11 @@ class PlaylistsTab extends StatelessWidget {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+    return RefreshIndicator(
+      onRefresh: onRefresh ?? () async {},
+      child: GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 220,
         mainAxisExtent: 200,
@@ -96,6 +101,7 @@ class PlaylistsTab extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 }

@@ -1,12 +1,12 @@
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../../../core/errors/app_exception.dart';
-import '../../../core/utils/formatters.dart';
 import '../domain/media_file_reader.dart';
+import 'audio_duration_reader_stub.dart'
+    if (dart.library.io) 'audio_duration_reader_io.dart'
+    if (dart.library.js_interop) 'audio_duration_reader_web.dart';
 
 void validateAudioSize(int bytes) {
   if (bytes == 0) {
@@ -55,7 +55,10 @@ class FilePickerMediaReader implements MediaFileReader {
 
     validateAudioSize(bytes.length);
 
-    final durationMs = await _readDurationMs(file, bytes);
+    final durationMs = await readAudioDurationMs(
+      path: file.path,
+      bytes: bytes,
+    );
 
     return PickedAudio(
       fileName: file.name,
@@ -101,40 +104,6 @@ class FilePickerMediaReader implements MediaFileReader {
       return await file.length();
     } catch (_) {
       return null;
-    }
-  }
-
-  Future<int> _readDurationMs(PlatformFile file, Uint8List bytes) async {
-    File? tempFile;
-    try {
-      final File source;
-      final path = file.path;
-      if (path != null && path.isNotEmpty) {
-        source = File(path);
-      } else {
-        tempFile = File(
-          '${Directory.systemTemp.path}${Platform.pathSeparator}'
-          'sonara_meta_${DateTime.now().microsecondsSinceEpoch}.mp3',
-        );
-        await tempFile.writeAsBytes(bytes, flush: false);
-        source = tempFile;
-      }
-      final metadata = readMetadata(source, getImage: false);
-      final duration = metadata.duration;
-      if (duration == null) return 0;
-      return clampDurationMs(duration.inMilliseconds);
-    } catch (_) {
-      return 0;
-    } finally {
-      if (tempFile != null) {
-        try {
-          if (await tempFile.exists()) {
-            await tempFile.delete();
-          }
-        } catch (_) {
-          // Best-effort cleanup of the metadata scratch file.
-        }
-      }
     }
   }
 }

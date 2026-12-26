@@ -143,12 +143,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             tracks: snapshot.tracks,
             onDelete: _deleteTrack,
             currentUserId: currentUserId,
+            onRefresh: _refresh,
           ),
-          LikedTab(liked: snapshot.liked, onUnlike: _unlike),
+          LikedTab(
+            liked: snapshot.liked,
+            onUnlike: _unlike,
+            onRefresh: _refresh,
+          ),
           PlaylistsTab(
             playlists: snapshot.playlists,
             onOpen: _openPlaylist,
             onDelete: _deletePlaylist,
+            onRefresh: _refresh,
           ),
         ],
       );

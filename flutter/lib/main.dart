@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,11 +16,13 @@ Future<void> main() async {
   if (config.isConfigured) {
     await Supabase.initialize(url: config.url, publishableKey: config.anonKey);
   }
-  await JustAudioBackground.init(
-    androidNotificationChannelId: 'com.sonara.app.channel.playback',
-    androidNotificationChannelName: 'Playback',
-    androidNotificationOngoing: true,
-  );
+  if (!kIsWeb) {
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'com.sonara.app.channel.playback',
+      androidNotificationChannelName: 'Playback',
+      androidNotificationOngoing: true,
+    );
+  }
   runApp(
     ProviderScope(
       overrides: [
