@@ -112,13 +112,16 @@ void main() {
     expect(find.text('demo@sonara.app'), findsOneWidget);
     expect(find.text('Signed in with Supabase'), findsOneWidget);
     expect(find.text('Theme'), findsOneWidget);
-    expect(find.text('YouTube Music'), findsOneWidget);
+    expect(find.text('Red Themes'), findsOneWidget);
     expect(
-      find.text('Dark theme with YouTube Music red accents'),
+      find.text('Dark theme with vibrant red accents'),
       findsOneWidget,
     );
-    expect(find.text('Dark'), findsOneWidget);
-    expect(find.text('Dark theme without red accents'), findsOneWidget);
+    expect(find.text('Blue Themes'), findsOneWidget);
+    expect(
+      find.text('Midnight dark theme with sapphire blue accents'),
+      findsOneWidget,
+    );
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Sonara'), findsOneWidget);
     expect(find.text('Version 1.0.2'), findsOneWidget);
@@ -152,7 +155,7 @@ void main() {
 
     expect(prefs.getString('theme'), 'dark_no_red');
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme!.colorScheme.primary, const Color(0xFF8AB4F8));
+    expect(app.theme!.colorScheme.primary, const Color(0xFF3B82F6));
   });
 
   testWidgets(

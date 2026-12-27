@@ -75,6 +75,6 @@ void main() {
     expect(find.byType(AuthScreen), findsOneWidget);
     expect(find.text('Sonara'), findsOneWidget);
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(materialApp.theme!.colorScheme.primary, const Color(0xFF8AB4F8));
+    expect(materialApp.theme!.colorScheme.primary, const Color(0xFF3B82F6));
   });
 }

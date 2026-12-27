@@ -73,14 +73,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const RadioListTile<AppTheme>(
                   key: Key('theme-youtube-music'),
                   value: AppTheme.youtubeMusic,
-                  title: Text('YouTube Music'),
-                  subtitle: Text('Dark theme with YouTube Music red accents'),
+                  title: Text('Red Themes'),
+                  subtitle: Text('Dark theme with vibrant red accents'),
                 ),
                 const RadioListTile<AppTheme>(
                   key: Key('theme-dark'),
                   value: AppTheme.darkNoRed,
-                  title: Text('Dark'),
-                  subtitle: Text('Dark theme without red accents'),
+                  title: Text('Blue Themes'),
+                  subtitle: Text('Midnight dark theme with sapphire blue accents'),
                 ),
               ],
             ),

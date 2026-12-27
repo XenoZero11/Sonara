@@ -25,23 +25,23 @@ const _youtubeMusicColors = ColorScheme(
 
 const _darkNoRedColors = ColorScheme(
   brightness: Brightness.dark,
-  primary: Color(0xFF8AB4F8),
-  onPrimary: Color(0xFF0A1A2F),
-  primaryContainer: Color(0xFF1F3A5F),
-  onPrimaryContainer: Color(0xFFD6E4FF),
-  secondary: Color(0xFFB0C4DE),
-  onSecondary: Color(0xFF0A1A2F),
+  primary: Color(0xFF3B82F6),
+  onPrimary: Color(0xFFFFFFFF),
+  primaryContainer: Color(0xFF172554),
+  onPrimaryContainer: Color(0xFFBFDBFE),
+  secondary: Color(0xFF60A5FA),
+  onSecondary: Color(0xFF08111F),
   error: Color(0xFFF2B8B5),
   onError: Color(0xFF601410),
-  surface: Color(0xFF14171A),
-  onSurface: Color(0xFFE8EAED),
-  surfaceContainerHighest: Color(0xFF262A2F),
-  onSurfaceVariant: Color(0xFFAFB4BB),
-  outline: Color(0xFF8A9099),
+  surface: Color(0xFF0F1624),
+  onSurface: Color(0xFFF1F5F9),
+  surfaceContainerHighest: Color(0xFF1B263B),
+  onSurfaceVariant: Color(0xFF94A3B8),
+  outline: Color(0xFF475569),
   // ignore: deprecated_member_use
-  background: Color(0xFF101214),
+  background: Color(0xFF0B0F19),
   // ignore: deprecated_member_use
-  onBackground: Color(0xFFE5E7EB),
+  onBackground: Color(0xFFF1F5F9),
 );
 
 /// Builds the Material 3 dark theme for [theme].
@@ -57,7 +57,7 @@ ThemeData buildThemeData(AppTheme theme) {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: _darkNoRedColors,
-      scaffoldBackgroundColor: const Color(0xFF101214),
+      scaffoldBackgroundColor: const Color(0xFF0B0F19),
     ),
   };
 }

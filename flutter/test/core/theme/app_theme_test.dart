@@ -24,15 +24,15 @@ void main() {
     expect(t.colorScheme.outline, const Color(0xFF8E8E8E));
   });
 
-  test('darkNoRed theme pins Kotlin blue scheme', () {
+  test('darkNoRed theme pins midnight sapphire blue scheme', () {
     final t = buildThemeData(AppTheme.darkNoRed);
-    expect(t.colorScheme.primary, const Color(0xFF8AB4F8));
-    expect(t.colorScheme.onPrimary, const Color(0xFF0A1A2F));
-    expect(t.colorScheme.secondary, const Color(0xFFB0C4DE));
-    expect(t.colorScheme.surface, const Color(0xFF14171A));
-    expect(t.scaffoldBackgroundColor, const Color(0xFF101214));
-    expect(t.colorScheme.onSurface, const Color(0xFFE8EAED));
-    expect(t.colorScheme.onSurfaceVariant, const Color(0xFFAFB4BB));
-    expect(t.colorScheme.outline, const Color(0xFF8A9099));
+    expect(t.colorScheme.primary, const Color(0xFF3B82F6));
+    expect(t.colorScheme.onPrimary, const Color(0xFFFFFFFF));
+    expect(t.colorScheme.secondary, const Color(0xFF60A5FA));
+    expect(t.colorScheme.surface, const Color(0xFF0F1624));
+    expect(t.scaffoldBackgroundColor, const Color(0xFF0B0F19));
+    expect(t.colorScheme.onSurface, const Color(0xFFF1F5F9));
+    expect(t.colorScheme.onSurfaceVariant, const Color(0xFF94A3B8));
+    expect(t.colorScheme.outline, const Color(0xFF475569));
   });
 }
