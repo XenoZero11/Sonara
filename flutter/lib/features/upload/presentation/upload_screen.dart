@@ -153,10 +153,13 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                     ? () => _submit(controller)
                     : null,
                 child: s.isUploading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       )
                     : const Text('Upload'),
               ),

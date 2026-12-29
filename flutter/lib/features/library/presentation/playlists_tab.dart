@@ -37,8 +37,19 @@ class PlaylistsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (playlists.isEmpty) {
-      return const Center(
-        child: Text('No playlists yet. Tap + to create one.'),
+      return RefreshIndicator(
+        onRefresh: onRefresh ?? () async {},
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const Center(
+                child: Text('No playlists yet. Tap + to create one.'),
+              ),
+            ),
+          ),
+        ),
       );
     }
 
@@ -46,7 +57,7 @@ class PlaylistsTab extends StatelessWidget {
       onRefresh: onRefresh ?? () async {},
       child: GridView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 220,
         mainAxisExtent: 200,

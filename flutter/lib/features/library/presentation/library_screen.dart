@@ -122,6 +122,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   Future<void> _openCreatePlaylistDialog() async {
     final created = await showDialog<Playlist>(
       context: context,
+      useRootNavigator: true,
       builder: (_) => const _CreatePlaylistDialog(),
     );
     if (!mounted || created == null) return;

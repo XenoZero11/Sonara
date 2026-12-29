@@ -47,15 +47,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
   ) {
     if (entries != null) {
       if (entries.isEmpty) {
-        return const Center(
-          child: Text('No plays yet. Play a song from your library.'),
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: const Center(
+                  child: Text('No plays yet. Play a song from your library.'),
+                ),
+              ),
+            ),
+          ),
         );
       }
       return RefreshIndicator(
         onRefresh: _refresh,
         child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 104),
+          padding: const EdgeInsets.only(bottom: 120),
           itemCount: entries.length,
           itemBuilder: (context, index) {
             final entry = entries[index];

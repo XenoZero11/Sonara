@@ -9,6 +9,7 @@ Future<bool> showConfirmDialog(
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
+    useRootNavigator: true,
     builder: (dialogContext) {
       return AlertDialog(
         title: Text(title),

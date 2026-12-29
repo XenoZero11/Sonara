@@ -37,7 +37,35 @@ class HistoryController extends AsyncNotifier<List<HistoryEntry>> {
   Future<void> refresh() async {
     final next = await AsyncValue.guard<List<HistoryEntry>>(_load);
     if (!ref.mounted) return;
-    state = next;
+    if (next.hasError && state.hasValue) {
+      // ignore: invalid_use_of_internal_member
+      state = next.copyWithPrevious(state);
+    } else {
+      state = next;
+    }
+  }
+
+  void syncTrackLiked(String videoId, bool liked) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData([
+      for (final entry in current)
+        entry.track.videoId == videoId
+            ? HistoryEntry(
+                track: entry.track.copyWith(isLiked: liked),
+                playedAt: entry.playedAt,
+              )
+            : entry,
+    ]);
+  }
+
+  void removeTrack(String videoId) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData([
+      for (final entry in current)
+        if (entry.track.videoId != videoId) entry,
+    ]);
   }
 }
 

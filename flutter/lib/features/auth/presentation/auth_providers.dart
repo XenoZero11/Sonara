@@ -8,6 +8,9 @@ import 'package:sonara/core/providers.dart';
 import 'package:sonara/features/auth/data/supabase_auth_gateway.dart';
 import 'package:sonara/features/auth/domain/auth_gateway.dart';
 import 'package:sonara/features/auth/domain/auth_models.dart';
+import 'package:sonara/features/history/presentation/history_providers.dart';
+import 'package:sonara/features/library/presentation/library_providers.dart';
+import 'package:sonara/features/player/presentation/player_providers.dart';
 
 final authGatewayProvider = Provider<AuthGateway>(
   (ref) => SupabaseAuthGateway(ref.watch(supabaseClientProvider)),
@@ -26,19 +29,62 @@ class SessionController extends Notifier<AuthState> {
   bool _initialized = false;
   Future<void>? _ensureFuture;
   int _generation = 0;
+  StreamSubscription<AuthSession?>? _authSub;
 
   @override
   AuthState build() {
     _initialized = false;
     _ensureFuture = null;
     _generation = 0;
+    _authSub = null;
+    ref.onDispose(() {
+      unawaited(_authSub?.cancel());
+      _authSub = null;
+    });
     Future.microtask(ensureInitialized);
     return const AuthLoading();
+  }
+
+  void _attachAuthStreamIfSupported(AuthGateway gateway) {
+    if (_authSub != null || gateway is! AuthStateStreamGateway) return;
+    _authSub = (gateway as AuthStateStreamGateway).onAuthStateChange.listen(
+      (session) {
+        if (!ref.mounted || !_initialized) return;
+        _generation++;
+        _setAuthState(
+          session == null ? const AuthSignedOut() : AuthSignedIn(session),
+        );
+      },
+      onError: (_, _) {
+        // Swallow transient offline token-refresh errors cleanly.
+      },
+    );
   }
 
   String? get currentUserId {
     final current = state;
     return current is AuthSignedIn ? current.session.userId : null;
+  }
+
+  void _setAuthState(AuthState next) {
+    final previousUserId = currentUserId;
+    state = next;
+    final nextUserId = currentUserId;
+    if (previousUserId == nextUserId) return;
+
+    if (previousUserId != null &&
+        isProviderActive(ref, playerControllerProvider)) {
+      final snapshot = ref.read(playerControllerProvider);
+      if (snapshot.track != null || snapshot.isPlaying) {
+        ref.read(playerControllerProvider.notifier).stop();
+      }
+    }
+    if (isProviderActive(ref, libraryControllerProvider)) {
+      ref.invalidate(libraryControllerProvider);
+    }
+    if (isProviderActive(ref, historyControllerProvider)) {
+      ref.invalidate(historyControllerProvider);
+    }
   }
 
   Future<void> ensureInitialized() {
@@ -73,18 +119,21 @@ class SessionController extends Notifier<AuthState> {
   Future<void> _initialize(int generation) async {
     try {
       final gateway = ref.read(authGatewayProvider);
+      _attachAuthStreamIfSupported(gateway);
       final session = await gateway.currentSession();
       if (!ref.mounted) return;
       if (generation != _generation) {
         _initialized = true;
         return;
       }
-      state = session == null ? const AuthSignedOut() : AuthSignedIn(session);
+      _setAuthState(
+        session == null ? const AuthSignedOut() : AuthSignedIn(session),
+      );
       _initialized = true;
     } catch (_) {
       if (!ref.mounted) return;
       if (generation == _generation) {
-        state = const AuthSignedOut();
+        _setAuthState(const AuthSignedOut());
       }
     }
   }
@@ -123,7 +172,9 @@ class SessionController extends Notifier<AuthState> {
       if (!ref.mounted) return;
       _generation++;
       _initialized = true;
-      state = AuthSignedIn(AuthSession(userId: user.userId, email: user.email));
+      _setAuthState(
+        AuthSignedIn(AuthSession(userId: user.userId, email: user.email)),
+      );
     } catch (error) {
       throw AppException(
         friendlyErrorMessage(error, fallback: 'Authentication failed.'),
@@ -143,7 +194,7 @@ class SessionController extends Notifier<AuthState> {
       _generation++;
       _initialized = true;
       if (ref.mounted) {
-        state = const AuthSignedOut();
+        _setAuthState(const AuthSignedOut());
       }
     }
   }

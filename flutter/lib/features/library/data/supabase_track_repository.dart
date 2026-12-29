@@ -17,6 +17,7 @@ class SupabaseTrackRepository implements TrackRepository {
   });
 
   static const int _maxAudioBytes = 50 * 1024 * 1024;
+  static const int _maxCoverBytes = 5 * 1024 * 1024;
   static const int _signedUrlTtlSeconds = 3600;
   static final RegExp _leadingDots = RegExp(r'^\.+');
 
@@ -72,6 +73,12 @@ class SupabaseTrackRepository implements TrackRepository {
     String? coverPath;
     String? coverContentType;
     if (coverBytes != null) {
+      if (coverBytes.isEmpty) {
+        throw const ValidationException('Cover image is empty');
+      }
+      if (coverBytes.length > _maxCoverBytes) {
+        throw const ValidationException('Cover image exceeds the 5 MB limit');
+      }
       final format = _resolveCoverFormat(input.coverExtension);
       coverPath = '$userId/$trackId.${format.extension}';
       coverContentType = format.contentType;
@@ -172,12 +179,12 @@ class SupabaseTrackRepository implements TrackRepository {
   Future<Map<String, String>> getSignedAudioUrls(List<Track> tracks) async {
     _requireUserId();
     final eligible = <Track>[];
-    final paths = <String>[];
+    final uniquePaths = <String>{};
     for (final track in tracks) {
       final audioPath = track.audioPath;
       if (audioPath != null && audioPath.trim().isNotEmpty) {
         eligible.add(track);
-        paths.add(audioPath);
+        uniquePaths.add(audioPath);
       }
     }
     if (eligible.isEmpty) return {};
@@ -186,7 +193,7 @@ class SupabaseTrackRepository implements TrackRepository {
     try {
       batch = await storage.createSignedUrls(
         'audio',
-        paths,
+        uniquePaths.toList(),
         expiresIn: _signedUrlTtlSeconds,
       );
     } catch (_) {

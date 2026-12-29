@@ -15,54 +15,70 @@ class QueueSheet extends ConsumerWidget {
     final currentIndex = state.currentIndex;
 
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Queue',
-                style: Theme.of(context).textTheme.titleLarge,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Queue',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
             ),
-          ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: queue.length,
-              itemBuilder: (context, index) {
-                final track = queue[index];
-                final isActive = index == currentIndex;
-                final tile = ListTile(
-                  key: Key('queue-item-$index'),
-                  tileColor: isActive ? colorScheme.primaryContainer : null,
-                  title: Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            if (queue.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                child: Text(
+                  'Your queue is empty.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  subtitle: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Text(track.durationLabel),
-                  onTap: () {
-                    controller.playAt(index);
-                    Navigator.of(context).pop();
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: queue.length,
+                  itemBuilder: (context, index) {
+                    final track = queue[index];
+                    final isActive = index == currentIndex;
+                    final tile = ListTile(
+                      key: Key('queue-item-$index'),
+                      tileColor: isActive ? colorScheme.primaryContainer : null,
+                      title: Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text(track.durationLabel),
+                      onTap: () {
+                        controller.playAt(index);
+                        Navigator.of(context).pop();
+                      },
+                    );
+                    if (!isActive) return tile;
+                    return Container(
+                      key: ValueKey('queue-active-$index'),
+                      child: tile,
+                    );
                   },
-                );
-                if (!isActive) return tile;
-                return Container(
-                  key: ValueKey('queue-active-$index'),
-                  child: tile,
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

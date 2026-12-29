@@ -33,8 +33,19 @@ class SongsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (tracks.isEmpty) {
-      return const Center(
-        child: Text('No songs yet. Tap Upload to add an MP3.'),
+      return RefreshIndicator(
+        onRefresh: onRefresh ?? () async {},
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const Center(
+                child: Text('No songs yet. Tap Upload to add an MP3.'),
+              ),
+            ),
+          ),
+        ),
       );
     }
 
@@ -66,12 +77,13 @@ class SongsTab extends ConsumerWidget {
             ],
           ),
         ),
+        const Divider(height: 1),
         Expanded(
           child: RefreshIndicator(
             onRefresh: onRefresh ?? () async {},
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 104),
+              padding: const EdgeInsets.only(bottom: 120),
               itemCount: tracks.length,
               itemBuilder: (context, index) {
                 final track = tracks[index];

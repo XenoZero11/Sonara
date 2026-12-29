@@ -100,13 +100,19 @@ class SupabasePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
         .select('position, track_id, tracks(*)')
         .eq('playlist_id', playlistId)
         .order('position', ascending: true);
-    return [
-      for (final row in data)
+    final result = <PlaylistTrackRow>[];
+    for (final row in data) {
+      final trackMap = _extractTrack(row['tracks']);
+      final id = trackMap['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      result.add(
         PlaylistTrackRow.fromMap({
           'position': row['position'],
-          'track': _extractTrack(row['tracks']),
+          'track': trackMap,
         }),
-    ];
+      );
+    }
+    return result;
   }
 
   Map<String, dynamic> _extractTrack(Object? raw) {
@@ -165,11 +171,15 @@ class SupabasePlaylistRemoteDataSource implements PlaylistRemoteDataSource {
     String trackId,
     int position,
   ) async {
-    await _client.from('playlist_tracks').insert({
-      'playlist_id': playlistId,
-      'track_id': trackId,
-      'position': position,
-    });
+    await _client.from('playlist_tracks').upsert(
+      {
+        'playlist_id': playlistId,
+        'track_id': trackId,
+        'position': position,
+      },
+      onConflict: 'playlist_id,track_id',
+      ignoreDuplicates: true,
+    );
   }
 
   @override
@@ -262,6 +272,7 @@ class SupabaseStorageGateway implements StorageGateway {
     List<String> paths, {
     int expiresIn = 3600,
   }) async {
+    if (paths.isEmpty) return const {};
     final results = await _client.storage
         .from(bucket)
         .createSignedUrlsResult(paths, expiresIn);

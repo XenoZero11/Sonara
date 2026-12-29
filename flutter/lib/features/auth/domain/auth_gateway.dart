@@ -6,3 +6,9 @@ abstract class AuthGateway {
   Future<AuthUser> signIn(String email, String password);
   Future<void> signOut();
 }
+
+/// Optional stream capability implemented by gateways backed by live auth
+/// subscriptions (e.g. Supabase `onAuthStateChange`).
+abstract interface class AuthStateStreamGateway {
+  Stream<AuthSession?> get onAuthStateChange;
+}

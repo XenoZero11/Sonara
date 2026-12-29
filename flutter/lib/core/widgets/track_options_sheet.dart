@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/history/presentation/history_providers.dart';
 import '../../features/library/domain/playlist.dart';
 import '../../features/library/domain/track.dart';
 import '../../features/library/presentation/library_providers.dart';
@@ -18,8 +19,15 @@ Future<void> showTrackOptionsSheet(
   required int index,
   Future<void> Function(Track track)? onDelete,
 }) async {
+  final trackRepo = ref.read(trackRepositoryProvider);
+  final playlistRepo = ref.read(playlistRepositoryProvider);
+  final libraryNotifier = ref.read(libraryControllerProvider.notifier);
+  final playerNotifier = ref.read(playerControllerProvider.notifier);
+  final historyNotifier = ref.read(historyControllerProvider.notifier);
+
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (sheetContext) => _TrackOptionsSheet(
       track: track,
@@ -31,10 +39,10 @@ Future<void> showTrackOptionsSheet(
         Navigator.of(sheetContext).pop();
         final nextLiked = !track.isLiked;
         try {
-          await ref
-              .read(trackRepositoryProvider)
-              .setLiked(track.videoId, nextLiked);
-          await ref.read(libraryControllerProvider.notifier).refresh(silent: true);
+          await trackRepo.setLiked(track.videoId, nextLiked);
+          libraryNotifier.syncTrackLiked(track.videoId, nextLiked, track: track);
+          playerNotifier.syncTrackLiked(track.videoId, nextLiked);
+          historyNotifier.syncTrackLiked(track.videoId, nextLiked);
           if (!context.mounted) return;
           _showSnack(
             context,
@@ -46,17 +54,18 @@ Future<void> showTrackOptionsSheet(
             context,
             error is AppException
                 ? error.message
-                : friendlyErrorMessage(error, fallback: 'Could not update like.'),
+                : friendlyErrorMessage(
+                    error,
+                    fallback: 'Could not update like.',
+                  ),
           );
         }
       },
       onAddToPlaylist: (playlist) async {
         Navigator.of(sheetContext).pop();
         try {
-          await ref
-              .read(playlistRepositoryProvider)
-              .addTrack(playlist.playlistId, track.videoId);
-          await ref.read(libraryControllerProvider.notifier).refresh(silent: true);
+          await playlistRepo.addTrack(playlist.playlistId, track.videoId);
+          libraryNotifier.refresh(silent: true);
           if (!context.mounted) return;
           _showSnack(context, 'Added to ${playlist.title}');
         } catch (error) {

@@ -49,9 +49,7 @@ Future<int> readAudioDurationMs({
       _BlobPropertyBag(type: 'audio/mpeg'),
     );
     objectUrl = _JSURL.createObjectURL(blob);
-    audio = _document.createElement('audio')
-      ..preload = 'metadata'
-      ..src = objectUrl;
+    audio = _document.createElement('audio')..preload = 'metadata';
 
     audio.addEventListener(
       'loadedmetadata',
@@ -73,6 +71,7 @@ Future<int> readAudioDurationMs({
       }).toJS,
     );
 
+    audio.src = objectUrl;
     audio.load();
     return await completer.future.timeout(
       const Duration(seconds: 3),

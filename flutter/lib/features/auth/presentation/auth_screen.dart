@@ -173,6 +173,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                               TextButton(
                                 key: const Key('auth-dismiss'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor:
+                                      theme.colorScheme.onErrorContainer,
+                                ),
                                 onPressed: () => setState(() => _error = null),
                                 child: const Text('Dismiss'),
                               ),
@@ -221,10 +225,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       key: const Key('auth-submit'),
                       onPressed: _loading || !configured ? null : _submit,
                       child: _loading
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.colorScheme.onPrimary,
+                              ),
                             )
                           : Text(
                               _mode == _AuthMode.signIn

@@ -19,8 +19,11 @@ class MiniPlayerBar extends ConsumerWidget {
     final controller = ref.read(playerControllerProvider.notifier);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final progress = snapshot.durationMs > 0
-        ? (snapshot.positionMs / snapshot.durationMs).clamp(0.0, 1.0)
+    final effectiveDurationMs = snapshot.durationMs > 0
+        ? snapshot.durationMs
+        : track.durationMs;
+    final progress = effectiveDurationMs > 0
+        ? (snapshot.positionMs / effectiveDurationMs).clamp(0.0, 1.0)
         : 0.0;
     final canNext =
         snapshot.currentIndex < snapshot.queue.length - 1 ||
@@ -72,8 +75,16 @@ class MiniPlayerBar extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
+                    key: const ValueKey('mini-player-previous'),
+                    tooltip: 'Previous',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.skip_previous),
+                    onPressed: controller.previous,
+                  ),
+                  IconButton(
                     key: const ValueKey('mini-player-play-pause'),
                     tooltip: snapshot.isPlaying ? 'Pause' : 'Play',
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       snapshot.isPlaying ? Icons.pause : Icons.play_arrow,
                     ),
@@ -82,6 +93,7 @@ class MiniPlayerBar extends ConsumerWidget {
                   IconButton(
                     key: const ValueKey('mini-player-next'),
                     tooltip: 'Next',
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.skip_next),
                     onPressed: canNext ? controller.next : null,
                   ),

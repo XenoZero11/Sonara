@@ -54,15 +54,16 @@ class JustAudioEngine implements PlaybackEngine {
   @override
   Future<void> playIndex(int index) async {
     await _player.seek(Duration.zero, index: index);
-    unawaited(_player.play());
+    unawaited(_player.play().catchError((_) {}));
   }
 
   @override
   Future<void> play() async {
     if (_player.processingState == ProcessingState.completed) {
+      await _player.pause();
       await _player.seek(Duration.zero);
     }
-    unawaited(_player.play());
+    unawaited(_player.play().catchError((_) {}));
   }
 
   @override

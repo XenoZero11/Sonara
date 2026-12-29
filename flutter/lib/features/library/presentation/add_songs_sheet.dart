@@ -20,6 +20,7 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
   String? _error;
   String? _feedback;
   bool _feedbackIsError = false;
+  final Set<String> _addingIds = <String>{};
 
   @override
   void initState() {
@@ -56,7 +57,9 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
   }
 
   Future<void> _add(Track track) async {
+    if (_addingIds.contains(track.videoId)) return;
     setState(() {
+      _addingIds.add(track.videoId);
       _feedback = null;
       _feedbackIsError = false;
     });
@@ -64,6 +67,7 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
       await widget.controller.addTrack(track);
       if (!mounted) return;
       setState(() {
+        _addingIds.remove(track.videoId);
         _tracks = [
           for (final entry in _tracks ?? const <Track>[])
             if (entry.videoId != track.videoId) entry,
@@ -74,6 +78,7 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _addingIds.remove(track.videoId);
         _feedback = e is AppException
             ? e.message
             : 'Could not add the track to this playlist.';
@@ -155,7 +160,9 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
           ),
           trailing: TextButton(
             key: Key('add-song-${track.videoId}'),
-            onPressed: () => _add(track),
+            onPressed: _addingIds.contains(track.videoId)
+                ? null
+                : () => _add(track),
             child: const Text('Add'),
           ),
         );
@@ -166,23 +173,28 @@ class _AddSongsSheetState extends State<AddSongsSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.of(context).viewInsets.bottom,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Add songs', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (_feedback != null)
-              _buildFeedback(context, _feedback!, _feedbackIsError),
-            Flexible(child: _buildContent(context)),
-          ],
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            16 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Add songs', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              if (_feedback != null)
+                _buildFeedback(context, _feedback!, _feedbackIsError),
+              Flexible(child: _buildContent(context)),
+            ],
+          ),
         ),
       ),
     );

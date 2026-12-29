@@ -22,6 +22,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   void showQueueSheet() {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => const QueueSheet(),
     );
@@ -51,7 +52,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               onPressed: controller.clearError,
             ),
           ),
-        );
+        ).closed.then((_) {
+          if (mounted) controller.clearError();
+        });
     });
 
     return Scaffold(
@@ -186,6 +189,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       tooltip: liked ? 'Unlike' : 'Like',
                       icon: Icon(
                         liked ? Icons.favorite : Icons.favorite_border,
+                        color: liked ? colorScheme.primary : null,
                       ),
                       onPressed: controller.toggleLike,
                     ),
@@ -195,6 +199,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                 _SeekBar(
                   positionMs: state.positionMs,
                   durationMs: state.durationMs,
+                  fallbackDurationMs: track.durationMs,
                   onSeek: controller.seekTo,
                 ),
                 Row(
@@ -205,7 +210,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       tooltip: 'Shuffle',
                       icon: Icon(
                         Icons.shuffle,
-                        color: state.shuffle ? colorScheme.primary : null,
+                        color: state.shuffle
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
                       ),
                       onPressed: () => controller.setShuffle(!state.shuffle),
                     ),
@@ -219,6 +226,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       key: const Key('play-pause-button'),
                       tooltip: state.isPlaying ? 'Pause' : 'Play',
                       iconSize: 64,
+                      color: colorScheme.onSurface,
                       icon: Icon(
                         state.isPlaying
                             ? Icons.pause_circle_filled
@@ -240,8 +248,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             ? Icons.repeat_one
                             : Icons.repeat,
                         color: state.repeatMode == RepeatMode.none
-                            ? Colors.grey
-                            : null,
+                            ? colorScheme.onSurfaceVariant
+                            : colorScheme.primary,
                       ),
                       onPressed: controller.cycleRepeat,
                     ),
@@ -285,11 +293,13 @@ class _SeekBar extends StatefulWidget {
   const _SeekBar({
     required this.positionMs,
     required this.durationMs,
+    required this.fallbackDurationMs,
     required this.onSeek,
   });
 
   final int positionMs;
   final int durationMs;
+  final int fallbackDurationMs;
   final ValueChanged<int> onSeek;
 
   @override
@@ -301,10 +311,15 @@ class _SeekBarState extends State<_SeekBar> {
 
   @override
   Widget build(BuildContext context) {
-    final durationMs = widget.durationMs;
-    final max = durationMs > 0 ? durationMs.toDouble() : 1.0;
-    final displayed = _dragMs ?? widget.positionMs.toDouble();
-    final value = displayed.clamp(0.0, max).toDouble();
+    final effectiveDurationMs = widget.durationMs > 0
+        ? widget.durationMs
+        : widget.fallbackDurationMs;
+    final canSeek = widget.durationMs > 0;
+    final max = effectiveDurationMs > 0 ? effectiveDurationMs.toDouble() : 1.0;
+    final rawDisplayed = _dragMs ?? widget.positionMs.toDouble();
+    final clampedDisplayed = effectiveDurationMs > 0
+        ? rawDisplayed.clamp(0.0, max).toDouble()
+        : 0.0;
     final labelStyle = Theme.of(context).textTheme.bodySmall;
 
     return Column(
@@ -313,8 +328,8 @@ class _SeekBarState extends State<_SeekBar> {
           key: const Key('seek-slider'),
           min: 0,
           max: max,
-          value: value,
-          onChanged: durationMs > 0 ? (v) => setState(() => _dragMs = v) : null,
+          value: clampedDisplayed,
+          onChanged: canSeek ? (v) => setState(() => _dragMs = v) : null,
           onChangeEnd: (v) {
             setState(() => _dragMs = null);
             widget.onSeek(v.round());
@@ -325,8 +340,8 @@ class _SeekBarState extends State<_SeekBar> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(formatDuration(displayed.round()), style: labelStyle),
-              Text(formatDuration(durationMs), style: labelStyle),
+              Text(formatDuration(clampedDisplayed.round()), style: labelStyle),
+              Text(formatDuration(effectiveDurationMs), style: labelStyle),
             ],
           ),
         ),

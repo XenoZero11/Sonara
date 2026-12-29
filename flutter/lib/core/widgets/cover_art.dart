@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Square album artwork with a themed music-note fallback.
@@ -25,19 +26,24 @@ class CoverArt extends StatelessWidget {
       ),
     );
 
-    final cacheDimension = (size * MediaQuery.devicePixelRatioOf(context))
-        .round()
-        .clamp(1, 2048);
+    final cacheDimension = kIsWeb
+        ? null
+        : (size * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(1, 2048);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: trimmed == null || trimmed.isEmpty
           ? fallback
           : CachedNetworkImage(
+              key: ValueKey(_stableCacheKey(trimmed)),
               imageUrl: trimmed,
               width: size,
               height: size,
               fit: BoxFit.cover,
+              fadeInDuration: const Duration(milliseconds: 120),
+              fadeOutDuration: Duration.zero,
               placeholder: (_, _) => fallback,
               errorWidget: (_, _, _) => fallback,
               cacheKey: _stableCacheKey(trimmed),
@@ -52,6 +58,9 @@ class CoverArt extends StatelessWidget {
   static String _stableCacheKey(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || !uri.hasQuery) return url;
-    return uri.replace(query: '', fragment: '').toString().replaceAll(RegExp(r'[?#]$'), '');
+    return uri
+        .replace(query: '', fragment: '')
+        .toString()
+        .replaceAll(RegExp(r'[?#]$'), '');
   }
 }

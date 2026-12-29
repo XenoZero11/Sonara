@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
@@ -5,6 +7,8 @@ import '../../../core/errors/friendly_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/supabase/supabase_gateways.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../history/presentation/history_providers.dart';
+import '../../player/presentation/player_providers.dart';
 import '../data/supabase_playlist_repository.dart';
 import '../data/supabase_track_repository.dart';
 import '../domain/playlist.dart';
@@ -63,7 +67,9 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
       ref.read(playlistRepositoryProvider);
 
   @override
-  Future<LibrarySnapshot> build() async {
+  Future<LibrarySnapshot> build() => _fetchSnapshot();
+
+  Future<LibrarySnapshot> _fetchSnapshot() async {
     try {
       final results = await Future.wait<Object>([
         _trackRepository.getTracks(),
@@ -87,9 +93,57 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
       // ignore: invalid_use_of_internal_member
       state = const AsyncLoading<LibrarySnapshot>().copyWithPrevious(state);
     }
-    final next = await AsyncValue.guard<LibrarySnapshot>(build);
+    final next = await AsyncValue.guard<LibrarySnapshot>(_fetchSnapshot);
     if (!ref.mounted) return;
-    state = next;
+    if (next.hasError && state.hasValue) {
+      // ignore: invalid_use_of_internal_member
+      state = next.copyWithPrevious(state);
+    } else {
+      state = next;
+    }
+  }
+
+  /// Synchronizes a track's liked flag locally across both `tracks` and `liked`
+  /// without issuing another remote write.
+  void syncTrackLiked(String videoId, bool liked, {Track? track}) {
+    final current = state.value;
+    if (current == null) return;
+    final updatedTracks = [
+      for (final entry in current.tracks)
+        entry.videoId == videoId ? entry.copyWith(isLiked: liked) : entry,
+    ];
+    final List<Track> updatedLiked;
+    if (liked) {
+      final existingIndex = current.liked.indexWhere(
+        (entry) => entry.videoId == videoId,
+      );
+      if (existingIndex >= 0) {
+        updatedLiked = [
+          for (final entry in current.liked)
+            entry.videoId == videoId ? entry.copyWith(isLiked: true) : entry,
+        ];
+      } else {
+        Track? candidate;
+        for (final entry in updatedTracks) {
+          if (entry.videoId == videoId) {
+            candidate = entry;
+            break;
+          }
+        }
+        candidate ??= track?.copyWith(isLiked: true);
+        updatedLiked = candidate != null
+            ? [candidate, ...current.liked]
+            : current.liked;
+      }
+    } else {
+      updatedLiked = [
+        for (final entry in current.liked)
+          if (entry.videoId != videoId) entry,
+      ];
+    }
+    state = AsyncData(
+      current.copyWith(tracks: updatedTracks, liked: updatedLiked),
+    );
   }
 
   Future<void> deleteTrack(Track track) async {
@@ -102,19 +156,28 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
     }
     if (!ref.mounted) return;
     final current = state.value;
-    if (current == null) return;
-    state = AsyncData(
-      current.copyWith(
-        tracks: [
-          for (final entry in current.tracks)
-            if (entry.videoId != track.videoId) entry,
-        ],
-        liked: [
-          for (final entry in current.liked)
-            if (entry.videoId != track.videoId) entry,
-        ],
-      ),
-    );
+    if (current != null) {
+      state = AsyncData(
+        current.copyWith(
+          tracks: [
+            for (final entry in current.tracks)
+              if (entry.videoId != track.videoId) entry,
+          ],
+          liked: [
+            for (final entry in current.liked)
+              if (entry.videoId != track.videoId) entry,
+          ],
+        ),
+      );
+    }
+    if (isProviderActive(ref, playerControllerProvider)) {
+      unawaited(
+        ref.read(playerControllerProvider.notifier).removeTrack(track.videoId),
+      );
+    }
+    if (isProviderActive(ref, historyControllerProvider)) {
+      ref.read(historyControllerProvider.notifier).removeTrack(track.videoId);
+    }
   }
 
   Future<void> unlike(Track track) async {
@@ -122,6 +185,12 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
     if (previous != null) {
       state = AsyncData(
         previous.copyWith(
+          tracks: [
+            for (final entry in previous.tracks)
+              entry.videoId == track.videoId
+                  ? entry.copyWith(isLiked: false)
+                  : entry,
+          ],
           liked: [
             for (final entry in previous.liked)
               if (entry.videoId != track.videoId) entry,
@@ -138,6 +207,17 @@ class LibraryController extends AsyncNotifier<LibrarySnapshot> {
       throw AppException(
         friendlyErrorMessage(error, fallback: 'Could not update like.'),
       );
+    }
+    if (!ref.mounted) return;
+    if (isProviderActive(ref, playerControllerProvider)) {
+      ref
+          .read(playerControllerProvider.notifier)
+          .syncTrackLiked(track.videoId, false);
+    }
+    if (isProviderActive(ref, historyControllerProvider)) {
+      ref
+          .read(historyControllerProvider.notifier)
+          .syncTrackLiked(track.videoId, false);
     }
   }
 

@@ -135,15 +135,19 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<void> removeTrack(String playlistId, String trackId) async {
     final userId = _requireUserId();
     await remote.deletePlaylistTrack(playlistId, trackId);
-    final remaining = await remote.listPlaylistTracks(userId, playlistId);
-    final sorted = [...remaining]
-      ..sort((a, b) => a.position.compareTo(b.position));
-    for (var index = 0; index < sorted.length; index++) {
-      await remote.updatePlaylistTrackPosition(
-        playlistId,
-        sorted[index].trackId,
-        index,
-      );
+    try {
+      final remaining = await remote.listPlaylistTracks(userId, playlistId);
+      final sorted = [...remaining]
+        ..sort((a, b) => a.position.compareTo(b.position));
+      for (var index = 0; index < sorted.length; index++) {
+        await remote.updatePlaylistTrackPosition(
+          playlistId,
+          sorted[index].trackId,
+          index,
+        );
+      }
+    } catch (_) {
+      // Best-effort position densification; deletion already succeeded.
     }
   }
 
@@ -208,6 +212,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
       isLiked: false,
       audioPath: row.audioPath,
       coverPath: row.coverPath,
+      ownerId: row.userId,
     );
   }
 }

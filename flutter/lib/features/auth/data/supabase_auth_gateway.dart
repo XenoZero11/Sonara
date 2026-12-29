@@ -1,13 +1,33 @@
-import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, SupabaseClient;
 
 import '../../../core/errors/app_exception.dart';
 import '../domain/auth_gateway.dart';
 import '../domain/auth_models.dart';
 
-class SupabaseAuthGateway implements AuthGateway {
+class SupabaseAuthGateway implements AuthGateway, AuthStateStreamGateway {
   SupabaseAuthGateway(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  Stream<AuthSession?> get onAuthStateChange {
+    return _client.auth.onAuthStateChange.where((data) {
+      return data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.signedOut ||
+          data.event == AuthChangeEvent.tokenRefreshed ||
+          data.event == AuthChangeEvent.userUpdated;
+    }).map((data) {
+      final session = data.session;
+      if (data.event == AuthChangeEvent.signedOut || session == null) {
+        return null;
+      }
+      return AuthSession(
+        userId: session.user.id,
+        email: session.user.email ?? '',
+      );
+    });
+  }
 
   @override
   Future<AuthSession?> currentSession() async {

@@ -33,6 +33,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   ) async {
     final action = await showModalBottomSheet<_TrackAction>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => _TrackActionsSheet(track: track),
     );
@@ -158,7 +159,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     .dismissMessage(),
               ),
             ),
-          );
+          ).closed.then((_) {
+            if (mounted) {
+              ref.read(searchControllerProvider.notifier).dismissMessage();
+            }
+          });
       },
     );
 
@@ -267,12 +272,10 @@ class _TrackActionsSheetState extends ConsumerState<_TrackActionsSheet> {
         final playlists = snapshot.data ?? const <Playlist>[];
         if (playlists.isEmpty) {
           return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                'No playlists yet. Create one in Library first.',
-                textAlign: TextAlign.center,
-              ),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Text(
+              'No playlists yet. Create one in Library first.',
+              textAlign: TextAlign.center,
             ),
           );
         }
@@ -301,30 +304,35 @@ class _TrackActionsSheetState extends ConsumerState<_TrackActionsSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.play_arrow),
-            title: const Text('Play now'),
-            subtitle: Text(
-              widget.track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.play_arrow),
+              title: const Text('Play now'),
+              subtitle: Text(
+                widget.track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => Navigator.of(context).pop(const _TrackAction.playNow()),
             ),
-            onTap: () => Navigator.of(context).pop(const _TrackAction.playNow()),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'Add to playlist',
-              style: Theme.of(context).textTheme.titleMedium,
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                'Add to playlist',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-          ),
-          Flexible(child: _buildPlaylists()),
-        ],
+            Flexible(child: _buildPlaylists()),
+          ],
+        ),
       ),
     );
   }

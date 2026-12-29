@@ -54,6 +54,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final controller = _controller();
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => AddSongsSheet(controller: controller),
     );
@@ -64,6 +65,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     if (playlist == null) return;
     await showDialog<void>(
       context: context,
+      useRootNavigator: true,
       builder: (_) => _EditPlaylistDialog(controller: _controller()),
     );
   }
@@ -415,10 +417,13 @@ class _EditPlaylistDialogState extends State<_EditPlaylistDialog> {
           key: const Key('edit-playlist-save'),
           onPressed: _saving ? null : _save,
           child: _saving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
                 )
               : const Text('Save'),
         ),

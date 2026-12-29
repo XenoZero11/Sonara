@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/friendly_error.dart';
+import '../../../core/providers.dart';
 import '../../library/domain/playlist.dart';
 import '../../library/domain/playlist_repository.dart';
 import '../../library/domain/track.dart';
@@ -136,6 +137,11 @@ class SongSearchController extends Notifier<SearchState> {
     try {
       await _playlistRepository.addTrack(playlist.playlistId, track.videoId);
       if (!ref.mounted) return;
+      if (isProviderActive(ref, libraryControllerProvider)) {
+        unawaited(
+          ref.read(libraryControllerProvider.notifier).refresh(silent: true),
+        );
+      }
       state = state.copyWith(message: 'Added to ${playlist.title}');
     } catch (e) {
       if (!ref.mounted) return;

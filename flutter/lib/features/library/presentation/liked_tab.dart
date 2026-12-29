@@ -47,12 +47,23 @@ class _LikedTabState extends ConsumerState<LikedTab> {
   Widget build(BuildContext context) {
     final liked = widget.liked;
     if (liked.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'No liked songs yet. Tap the like button on Now Playing to save one.',
-            textAlign: TextAlign.center,
+      return RefreshIndicator(
+        onRefresh: widget.onRefresh ?? () async {},
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'No liked songs yet. Tap the like button on Now Playing to save one.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -88,12 +99,13 @@ class _LikedTabState extends ConsumerState<LikedTab> {
             ],
           ),
         ),
+        const Divider(height: 1),
         Expanded(
           child: RefreshIndicator(
             onRefresh: widget.onRefresh ?? () async {},
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 104),
+              padding: const EdgeInsets.only(bottom: 120),
               itemCount: liked.length,
             itemBuilder: (context, index) {
               final track = liked[index];
@@ -132,7 +144,10 @@ class _LikedTabState extends ConsumerState<LikedTab> {
                         ),
                         IconButton(
                           tooltip: 'Remove from liked songs',
-                          icon: const Icon(Icons.favorite),
+                          icon: Icon(
+                            Icons.favorite,
+                            color: colorScheme.primary,
+                          ),
                           onPressed: () => widget.onUnlike(track),
                         ),
                       ],
